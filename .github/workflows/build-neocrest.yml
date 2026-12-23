@@ -1,0 +1,254 @@
+name: Build and Publish NeoCrest (Intel macOS)
+
+on:
+  push:
+    branches: [neocrest]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: neocrest-macos-build
+  cancel-in-progress: true
+
+jobs:
+  build-and-publish:
+    name: Build NeoCrest (x86_64)
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - name: Checkout NeoCrest branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Prepare Apple build tools and project
+        uses: ./.github/actions/prepare-apple-build
+
+      - name: Resolve version and build number
+        id: version
+        shell: bash
+        run: |
+          set -euo pipefail
+          marketing_version="$(python3 .config/mise/tasks/version/_default.py)"
+          build_number="$((1000 + GITHUB_RUN_NUMBER))"
+          short_sha="$(git rev-parse --short=7 HEAD)"
+          release_tag="neocrest-${marketing_version}-b${build_number}"
+          archive_name="NeoCrest-${marketing_version}-b${build_number}-x86_64.zip"
+          {
+            echo "marketing_version=${marketing_version}"
+            echo "build_number=${build_number}"
+            echo "short_sha=${short_sha}"
+            echo "release_tag=${release_tag}"
+            echo "archive_name=${archive_name}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Building NeoCrest ${marketing_version} (Build ${build_number}, ${short_sha})" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build CrestCore native library (x86_64)
+        shell: zsh {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mise run --skip-tools package:mac-core \
+            --architectures x86_64 \
+            --output "$RUNNER_TEMP/neocrest/core"
+          lipo "$RUNNER_TEMP/neocrest/core/CrestCore.Native.dylib" -verify_arch x86_64
+
+      - name: Build CrestChromiumUIProduct framework (x86_64)
+        shell: zsh {0}
+        run: |
+          set -euo pipefail
+          xcodebuild build \
+            -project Crest.xcodeproj \
+            -scheme CrestChromiumUIProduct \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            ARCHS=x86_64 \
+            ONLY_ACTIVE_ARCH=NO \
+            -derivedDataPath "$RUNNER_TEMP/neocrest/derived-data" \
+            MARKETING_VERSION="${{ steps.version.outputs.marketing_version }}" \
+            CURRENT_PROJECT_VERSION="${{ steps.version.outputs.build_number }}" \
+            CREST_CORE_LIBRARY_DIR="$RUNNER_TEMP/neocrest/core" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Download upstream prebuilt Chromium engine
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          engine_root="$RUNNER_TEMP/neocrest/engine"
+          engine_tag="$(python3 .config/mise/tasks/engine/key.py tag)"
+          engine_asset="$(python3 .config/mise/tasks/engine/key.py asset)"
+          mkdir -p "$engine_root"
+          gh release download "$engine_tag" \
+            --repo crest-browser/Crest \
+            --pattern "$engine_asset" \
+            --pattern "${engine_asset}.sha256" \
+            --dir "$engine_root"
+          (cd "$engine_root" && shasum -a 256 -c "${engine_asset}.sha256")
+          ditto -x -k "$engine_root/$engine_asset" "$engine_root"
+          test -d "$engine_root/Chromium.app"
+
+      - name: Assemble, sign, and archive NeoCrest.app
+        id: package
+        shell: zsh {0}
+        env:
+          NEOCREST_SIGNING_P12_BASE64: ${{ secrets.NEOCREST_SIGNING_P12_BASE64 }}
+          NEOCREST_SIGNING_P12_PASSWORD: ${{ secrets.NEOCREST_SIGNING_P12_PASSWORD }}
+          ARCHIVE_NAME: ${{ steps.version.outputs.archive_name }}
+        run: |
+          set -euo pipefail
+          work_root="$RUNNER_TEMP/neocrest"
+          built="$work_root/derived-data/Build/Products/Release"
+          publish_dir="$work_root/publish"
+          app_path="$work_root/NeoCrest.app"
+          mkdir -p "$publish_dir"
+
+          keychain_path="$RUNNER_TEMP/neocrest-signing.keychain-db"
+          p12_path="$RUNNER_TEMP/neocrest-signing.p12"
+          original_keychain="$(security default-keychain -d user | tr -d '"')"
+
+          cleanup_signing() {
+            security default-keychain -d user -s "$original_keychain" >/dev/null 2>&1 || true
+            security delete-keychain "$keychain_path" >/dev/null 2>&1 || true
+            rm -f "$p12_path"
+          }
+          trap cleanup_signing EXIT INT TERM HUP
+
+          if [[ -n "${NEOCREST_SIGNING_P12_BASE64:-}" ]]; then
+            keychain_password="$(openssl rand -hex 24)"
+            print -r -- "$NEOCREST_SIGNING_P12_BASE64" | base64 -D > "$p12_path"
+            chmod 600 "$p12_path"
+            security create-keychain -p "$keychain_password" "$keychain_path"
+            security set-keychain-settings -lut 21600 "$keychain_path"
+            security unlock-keychain -p "$keychain_password" "$keychain_path"
+            security import "$p12_path" \
+              -k "$keychain_path" \
+              -P "${NEOCREST_SIGNING_P12_PASSWORD:-}" \
+              -T /usr/bin/codesign \
+              -T /usr/bin/security
+            security set-key-partition-list \
+              -S apple-tool:,apple:,codesign: \
+              -s \
+              -k "$keychain_password" \
+              "$keychain_path"
+            security list-keychains -d user -s "$keychain_path" "$original_keychain"
+            security default-keychain -d user -s "$keychain_path"
+            signing_identity="$(security find-identity -p codesigning "$keychain_path" | awk '/1\)/ { print $2; exit }')"
+            if [[ -z "$signing_identity" ]]; then
+              print -u2 "No code-signing identity found inside NEOCREST_SIGNING_P12_BASE64."
+              exit 1
+            fi
+            echo "Signing with imported certificate: $signing_identity"
+          else
+            signing_identity="-"
+            echo "::warning::NEOCREST_SIGNING_P12_BASE64 is not set; falling back to ad-hoc signing (-). Set it for seamless Sparkle updates and persistent Keychain access."
+          fi
+
+          python3 .config/mise/tasks/package/neocrest.py \
+            --browser "$work_root/engine/Chromium.app" \
+            --ui "$built/CrestChromiumUIProduct.framework" \
+            --core "$work_root/core/CrestCore.Native.dylib" \
+            --signing-identity "$signing_identity" \
+            --arch x86_64 \
+            --output "$app_path"
+
+          ditto -c -k --sequesterRsrc --keepParent "$app_path" "$publish_dir/$ARCHIVE_NAME"
+          (cd "$publish_dir" && shasum -a 256 "$ARCHIVE_NAME" > "${ARCHIVE_NAME}.sha256")
+
+      - name: Upload NeoCrest artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.version.outputs.archive_name }}
+          path: ${{ runner.temp }}/neocrest/publish/${{ steps.version.outputs.archive_name }}
+          retention-days: 7
+
+      - name: Create GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.release_tag }}
+          MARKETING_VERSION: ${{ steps.version.outputs.marketing_version }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+          SHORT_SHA: ${{ steps.version.outputs.short_sha }}
+          ARCHIVE_NAME: ${{ steps.version.outputs.archive_name }}
+        run: |
+          set -euo pipefail
+          publish_dir="$RUNNER_TEMP/neocrest/publish"
+          gh release create "$RELEASE_TAG" \
+            "$publish_dir/$ARCHIVE_NAME" \
+            "$publish_dir/${ARCHIVE_NAME}.sha256" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "NeoCrest ${MARKETING_VERSION} (Build ${BUILD_NUMBER})" \
+            --notes "Automated NeoCrest x86_64 build from commit \`${SHORT_SHA}\`." \
+            --prerelease
+
+      - name: Publish signed Sparkle appcast
+        shell: zsh {0}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEOCREST_SPARKLE_PRIVATE_KEY: ${{ secrets.NEOCREST_SPARKLE_PRIVATE_KEY }}
+          RELEASE_TAG: ${{ steps.version.outputs.release_tag }}
+          BUILD_NUMBER: ${{ steps.version.outputs.build_number }}
+          ARCHIVE_NAME: ${{ steps.version.outputs.archive_name }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${NEOCREST_SPARKLE_PRIVATE_KEY:-}" ]]; then
+            echo "::warning::NEOCREST_SPARKLE_PRIVATE_KEY is not set; skipping Sparkle appcast update."
+            exit 0
+          fi
+
+          sparkle_version=2.9.6
+          sparkle_archive_sha256=52bf9e88cdd972fc0c81501377a880e90d47031bd8ca5462488f843e2609e192
+          sparkle_root="$RUNNER_TEMP/Sparkle-${sparkle_version}"
+          feed_source="$RUNNER_TEMP/neocrest-feed-source"
+          updates_checkout="$RUNNER_TEMP/neocrest-updates"
+          publish_dir="$RUNNER_TEMP/neocrest/publish"
+          appcast_filename="neocrest-appcast.xml"
+          mkdir -p "$sparkle_root" "$feed_source" "$updates_checkout"
+
+          gh release download "$sparkle_version" \
+            --repo sparkle-project/Sparkle \
+            --pattern "Sparkle-${sparkle_version}.tar.xz" \
+            --dir "$sparkle_root"
+          print "${sparkle_archive_sha256}  ${sparkle_root}/Sparkle-${sparkle_version}.tar.xz" \
+            | shasum -a 256 -c -
+          tar -xf "$sparkle_root/Sparkle-${sparkle_version}.tar.xz" -C "$sparkle_root"
+
+          git -C "$updates_checkout" init --initial-branch=updates
+          git -C "$updates_checkout" remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git"
+          authorization_header="$(git config --get "http.${GITHUB_SERVER_URL}/.extraheader")"
+          git -C "$updates_checkout" config "http.${GITHUB_SERVER_URL}/.extraheader" "$authorization_header"
+          unset authorization_header
+          git -C "$updates_checkout" config user.name "github-actions[bot]"
+          git -C "$updates_checkout" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git -C "$updates_checkout" fetch --depth=1 origin updates 2>/dev/null; then
+            git -C "$updates_checkout" checkout --force -B updates FETCH_HEAD
+          else
+            git -C "$updates_checkout" checkout --orphan updates
+          fi
+
+          if [[ -f "$updates_checkout/$appcast_filename" ]]; then
+            cp "$updates_checkout/$appcast_filename" "$feed_source/$appcast_filename"
+          fi
+          cp "$publish_dir/$ARCHIVE_NAME" "$feed_source/$ARCHIVE_NAME"
+
+          print -r -- "$NEOCREST_SPARKLE_PRIVATE_KEY" \
+            | "$sparkle_root/bin/generate_appcast" \
+              --ed-key-file - \
+              --download-url-prefix "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}/" \
+              --link "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}" \
+              --versions "$BUILD_NUMBER" \
+              --maximum-versions 5 \
+              -o "$feed_source/$appcast_filename" \
+              "$feed_source"
+
+          cp "$feed_source/$appcast_filename" "$updates_checkout/$appcast_filename"
+          git -C "$updates_checkout" add "$appcast_filename"
+          git -C "$updates_checkout" commit -m "chore(updates): publish ${RELEASE_TAG}"
+          git -C "$updates_checkout" push origin HEAD:updates
