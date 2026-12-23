@@ -18,7 +18,7 @@ import chromium_fork  # noqa: E402
 
 PRODUCT_NAME = "NeoCrest"
 BUNDLE_IDENTIFIER = "com.pauldavis.crest.neocrest"
-FEED_URL = "https://raw.githubusercontent.com/BigBrotherJu/Crest/updates/neocrest-appcast.xml"
+FEED_URL = "https://raw.githubusercontent.com/Neo-Crest/Crest/updates/neocrest-appcast.xml"
 SPARKLE_PUBLIC_ED_KEY = "AyRD5rni5LGF9N7aVokA6E/TGRtHIx9BpPGu3ayU9Y8="
 USER_DATA_SUBPATH = "Library/Application Support/NeoCrest/Chromium"
 

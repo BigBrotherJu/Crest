@@ -77,7 +77,7 @@ struct BrowserSoftwareUpdateChannel: Hashable, Identifiable, Sendable {
 
     /// Feeds follow NeoCrest's own Sparkle appcast on the fork's updates branch.
     func feedURL(for engine: BrowserEngineImplementation.Family) -> URL? {
-        URL(string: "https://raw.githubusercontent.com/BigBrotherJu/Crest/updates/neocrest-appcast.xml")
+        URL(string: "https://raw.githubusercontent.com/Neo-Crest/Crest/updates/neocrest-appcast.xml")
     }
 
     // MARK: - Actions - Identity
