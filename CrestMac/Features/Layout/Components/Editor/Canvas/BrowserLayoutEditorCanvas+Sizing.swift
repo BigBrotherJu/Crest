@@ -110,7 +110,7 @@ extension BrowserLayoutEditorCanvas {
     /// change between sizes.
     func draft(_ piece: LayoutPiece) {
         let drafted = session.sizing
-        session.size(piece)
+        session.size(piece, alongRun: resizingGrip.sizesRun)
         if session.sizing == drafted, stretch != drawnStretch { place(redraws: false) }
     }
 

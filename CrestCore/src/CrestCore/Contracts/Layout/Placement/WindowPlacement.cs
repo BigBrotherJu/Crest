@@ -103,11 +103,10 @@ public sealed record LayoutMeasures(double PageFloor, IReadOnlyList<LayoutSideMe
 /// What a layout says of its own pieces whatever window draws it: the side
 /// that is the window's sidebar, or none where no side is open, the pieces
 /// no row folds away, the bars that always show, whatever their regions say
-/// of hiding, whether a piece names the shown Space, so the open tabs may
-/// hide its title, and whether they stand under that title, which folds the
-/// Space's saved tabs away.
+/// of hiding, and whether the open tabs stand under the shown Space's
+/// title, which folds its saved tabs away.
 public sealed record LayoutDescription(LayoutEdge? Sidebar, IReadOnlyList<Guid> KeptInView, IReadOnlyList<LayoutEdge> KeptShown,
-    bool NamesSpace, bool ShowsSpaceTitle);
+    bool ShowsSpaceTitle);
 
 /// A run of columns or cells: how many there are, the room between two, and
 /// how far one's start stands from the next.

@@ -58,7 +58,9 @@ struct BrowserCurrentTabsSeam: View {
             isTidying: TabTidying.shared.isTidying(in: context.space.id),
             tidyFailed: TabTidying.shared.hasFailed(in: context.space.id),
             tidy: { context.tabActions.startTidying() },
-            prepareTidy: { TabTidying.shared.prewarm() }
+            prepareTidy: { TabTidying.shared.prewarm() },
+            titleActions: context.titleActions,
+            isPrivateBrowsing: context.browser.isPrivateBrowsing
         )
         .background { BrowserTidyBackgroundWork(context: context) }
     }

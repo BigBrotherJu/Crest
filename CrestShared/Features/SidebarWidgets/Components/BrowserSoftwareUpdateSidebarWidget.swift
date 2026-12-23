@@ -140,28 +140,32 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
         }
     }
 
+    /// The card's buttons side by side, as wide as one another, where each
+    /// has room for the longest of their names, and one above the other
+    /// where a name would break.
     @ViewBuilder
     private var actions: some View {
         if !buttonActions.isEmpty {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: CrestSpacing.small) {
-                    actionButtons
+                    actionButtons(alike: true)
                 }
                 VStack(spacing: CrestSpacing.small) {
-                    actionButtons
+                    actionButtons(alike: false)
                 }
             }
         }
     }
 
     /// Each button the card offers, in order, the first prominent one as the
-    /// card's primary button.
+    /// card's primary button, each asking for the room of the longest name
+    /// where they stand `alike`.
     @ViewBuilder
-    private var actionButtons: some View {
+    private func actionButtons(alike: Bool) -> some View {
         let primary = buttonActions.first { $0.cardButton?.isProminent == true }
         ForEach(buttonActions, id: \.self) { action in
             if let button = action.cardButton {
-                actionButton(action, button, style: action == primary ? .crestPrimary : .crestSecondary)
+                actionButton(action, button, alike: alike, style: action == primary ? .crestPrimary : .crestSecondary)
             }
         }
         // The design system's buttons at the card's compact size.
@@ -174,16 +178,17 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
     private func actionButton(
         _ action: BrowserSidebarWidgetAction,
         _ button: BrowserSidebarWidgetAction.CardButton,
+        alike: Bool,
         style: CrestButtonStyle
     ) -> some View {
-        let label = Label {
-            Text(button.title)
-        } icon: {
-            Image(systemName: button.symbol)
+        let label = ZStack {
+            if alike {
+                ForEach(buttonActions, id: \.self) { other in
+                    if let other = other.cardButton { buttonLabel(other).hidden() }
+                }
+            }
+            buttonLabel(button)
         }
-        .labelStyle(.titleAndIcon)
-        .multilineTextAlignment(.center)
-        .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
         if button.opensReleasePage {
             if let informationURL = update.informationURL {
@@ -200,6 +205,17 @@ struct BrowserSoftwareUpdateSidebarWidget: View {
             .accessibilityLabel(Text(button.accessibilityLabel ?? button.title))
             .help(Text(button.accessibilityLabel ?? button.title))
         }
+    }
+
+    private func buttonLabel(_ button: BrowserSidebarWidgetAction.CardButton) -> some View {
+        Label {
+            Text(button.title)
+        } icon: {
+            Image(systemName: button.symbol)
+        }
+        .labelStyle(.titleAndIcon)
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private var headerTitle: Text {

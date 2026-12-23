@@ -31,6 +31,8 @@ struct BrowserLayoutSpaceSelector: View {
     /// The slide between Spaces its crest and name roll with, or nil where
     /// it stands still.
     var swipe: BrowserLayoutSpaceSwipe?
+    /// How large the crest draws where it stands alone.
+    var cellCrest = BrowserLayoutPlan.railCrest
     /// Whether it draws but does nothing: in the layout editor, and on the
     /// page of a Space beside the shown one.
     var isStill = false
@@ -48,7 +50,7 @@ struct BrowserLayoutSpaceSelector: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let isLabelled = showsName(width: geometry.size.width)
+            let isLabelled = Self.showsName(in: form, width: geometry.size.width, core: browser.core)
             Button {
                 presentation.toggle(from: frame, form: form)
             } label: {
@@ -108,7 +110,7 @@ struct BrowserLayoutSpaceSelector: View {
         Group {
             if let shown {
                 rolling(shown, over: BrowserLayoutPlan.unit) {
-                    BrowserSpaceSymbolArtwork(identity: $0, size: 18, lockSize: 5)
+                    BrowserSpaceSymbolArtwork(identity: $0, size: cellCrest, lockSize: 5)
                 }
             }
         }
@@ -161,18 +163,18 @@ struct BrowserLayoutSpaceSelector: View {
         .animation(swipe?.settleAnimation, value: sample)
     }
 
-    /// Whether the field shows the Space's name beside its crest `width`
-    /// wide, as the core's Space Selector says.
-    private func showsName(width: CGFloat) -> Bool {
-        (try? browser.core.query(SpaceSelectorShowsName(form: form.layoutForm, width: width))) ?? false
-    }
-
     /// The Space with `id` as its crest and name show it.
     private func identity(of id: UUID) -> BrowserSpaceIdentity? {
         browser.availableSpaces.first { $0.id == id }.map(BrowserSpaceIdentity.init(space:))
     }
 
     // MARK: - Static Actions
+
+    /// Whether the piece shows the Space's name beside its crest in `form`,
+    /// `width` wide, as the core's Space Selector says.
+    static func showsName(in form: BrowserLayoutPieceForm, width: CGFloat, core: CrestCore?) -> Bool {
+        (try? core?.query(SpaceSelectorShowsName(form: form.layoutForm, width: width))) ?? false
+    }
 
     /// The field's shape: the address field's, so the plate keeps one radius
     /// as it grows.

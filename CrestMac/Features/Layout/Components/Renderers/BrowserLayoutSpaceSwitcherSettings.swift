@@ -4,12 +4,15 @@ import SwiftUI
 struct BrowserLayoutSpaceSwitcherSettings: View {
     // MARK: - Variables
 
-    let appearance: BrowserDeviceAppearanceStore
+    let editing: BrowserLayoutPieceSettings
+
+    private var appearance: BrowserDeviceAppearanceStore { editing.appearance }
 
     // MARK: - Actions - Presentation
 
-    /// How the Space switcher shows its Spaces, and whether it fits them to
-    /// its well or keeps the size the person sets, which then scrolls.
+    /// How the Space switcher shows its Spaces, how large its icons draw,
+    /// and whether it fits them to its well or keeps the size the person
+    /// sets, which then scrolls.
     var body: some View {
         let display = Binding(
             get: { appearance.spaceIcons },
@@ -22,6 +25,9 @@ struct BrowserLayoutSpaceSwitcherSettings: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+        }
+        if !appearance.spaceIcons.showsDots || editing.form?.isRail == true {
+            BrowserLayoutIconSizeSetting(editing: editing)
         }
         if !appearance.spaceIcons.showsDots {
             let sizing = Binding(

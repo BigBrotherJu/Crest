@@ -11,6 +11,8 @@ struct BrowserSpaceHeaderActionsMenu: View {
     let isPrivateBrowsing: Bool
     let metrics: BrowserSpaceHeaderMetrics
     let actions: BrowserSpaceHeaderActions
+    /// The ink of its glyph: the title's, or that of the controls beside it.
+    var ink: HierarchicalShapeStyle = .primary
 
     @Environment(\.supportsMultipleWindows) private var supportsMultipleWindows
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -18,7 +20,7 @@ struct BrowserSpaceHeaderActionsMenu: View {
 
     var body: some View {
         styledMenu
-            .tint(.primary)
+            .tint(ink)
             .help("Space Actions")
             .accessibilityIdentifier("space-actions")
             .accessibilityLabel("Space actions")

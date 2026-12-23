@@ -173,6 +173,7 @@ struct BrowserLayoutSideContent: View {
                 BrowserLayoutLineFit(line: line, grid: grid) {
                     ForEach(line.places) { place in
                         BrowserLayoutSideItem(item: place.item, side: shown, isTitleRow: false, context: context)
+                            .environment(\.browserLayoutColumns, place.columns)
                     }
                 }
             }

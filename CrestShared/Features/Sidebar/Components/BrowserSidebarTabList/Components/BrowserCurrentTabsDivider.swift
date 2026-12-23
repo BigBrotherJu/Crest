@@ -37,6 +37,9 @@ struct BrowserCurrentTabsDivider: View {
     var tidy: () -> Void = {}
     /// Readies the model once Tidy shows, so pressing it starts sooner.
     var prepareTidy: () -> Void = {}
+    /// What the Space's title offers, where the tabs stand without it.
+    var titleActions: BrowserSpaceHeaderActions?
+    var isPrivateBrowsing = false
     /// How wide the tidy control's label draws.
     @State private var tidyLabelWidth: CGFloat = 0
     /// How wide the clear control's label draws, which the line stops short
@@ -45,6 +48,7 @@ struct BrowserCurrentTabsDivider: View {
     /// Whether Option is held, which turns Clear into Clear All.
     @State private var isOptionHeld = false
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverEnabled
 
     // MARK: - Actions - Drawing
 
@@ -87,7 +91,23 @@ struct BrowserCurrentTabsDivider: View {
         HStack(spacing: metrics.clearActionGap) {
             if showsTidyButton { tidyButton }
             clearButton
+            if let titleActions { titleMenu(titleActions) }
         }
+    }
+
+    /// The menu of the Space's title, which the pointer reveals as it does
+    /// Clear. It takes no height, so the line stands where it does without.
+    private func titleMenu(_ actions: BrowserSpaceHeaderActions) -> some View {
+        Color.clear
+            .frame(width: capabilities.spaceHeaderMetrics.actionsControlSize, height: 1)
+            .overlay {
+                BrowserSpaceHeaderActionsMenu(
+                    isPrivateBrowsing: isPrivateBrowsing, metrics: capabilities.spaceHeaderMetrics, actions: actions,
+                    ink: .secondary
+                )
+                .opacity(showsTitleMenu ? 1 : 0)
+                .allowsHitTesting(showsTitleMenu)
+            }
     }
 
     private var tidyButton: some View {
@@ -179,6 +199,12 @@ struct BrowserCurrentTabsDivider: View {
         !revealsOnHoverOnly || (showsClearAction && canClear)
     }
 
+    /// The title's menu shows where Clear does, and all the while VoiceOver
+    /// is on, which has no pointer to reveal it with.
+    private var showsTitleMenu: Bool {
+        titleActions != nil && (!revealsOnHoverOnly || showsClearAction || isVoiceOverEnabled)
+    }
+
     /// Tidy shows where Clear does, and stays while it works or says it
     /// failed.
     private var showsTidyButton: Bool {
@@ -186,12 +212,14 @@ struct BrowserCurrentTabsDivider: View {
     }
 
     /// How much of the line's trailing end the controls take: the clear
-    /// control's share, and the tidy control's label, its hit target and the
-    /// gap before it while it shows.
+    /// control's share, the tidy control's label, its hit target and the gap
+    /// before it while it shows, and the title's menu while it does.
     private var lineOcclusion: CGFloat {
-        guard showsTidyButton else { return showsClearButton ? clearActionOcclusion : 0 }
+        let menu = capabilities.spaceHeaderMetrics.actionsControlSize + metrics.clearActionGap
+        let title = showsTitleMenu ? menu : 0
+        guard showsTidyButton else { return title + (showsClearButton ? clearActionOcclusion : 0) }
         let tidyTarget = revealsOnHoverOnly ? tidyLabelWidth : max(Self.touchTarget, tidyLabelWidth)
-        return clearActionOcclusion + tidyTarget + metrics.clearActionGap
+        return title + clearActionOcclusion + tidyTarget + metrics.clearActionGap
     }
 
     private var revealsOnHoverOnly: Bool {

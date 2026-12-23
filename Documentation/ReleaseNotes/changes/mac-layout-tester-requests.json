@@ -1,0 +1,36 @@
+{
+  "entries": [
+    {
+      "id": "mac-pinned-extensions-up-to-size",
+      "category": "improved",
+      "message": "Pinned Extensions in a customized layout take only the room their Space needs. Give them a size in Customize Layout and they stay within it, the rest behind a button. Fixed Size keeps their whole room in every Space.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-hide-space-title-anywhere",
+      "category": "improved",
+      "message": "Any customized layout can hide the Space’s title. Its menu moves to the line above the open tabs.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-layout-space-icon-size",
+      "category": "improved",
+      "message": "Icon Size in Customize Layout draws Space icons smaller, level with the buttons beside them, or larger.",
+      "platforms": [
+        "mac"
+      ]
+    },
+    {
+      "id": "mac-update-card-narrow-sidebar",
+      "category": "fixed",
+      "message": "The update card’s buttons keep their names on one line in a narrow sidebar.",
+      "platforms": [
+        "mac"
+      ]
+    }
+  ]
+}

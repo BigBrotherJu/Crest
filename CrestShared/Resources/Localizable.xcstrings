@@ -2120,9 +2120,6 @@
     "Add" : {
 
     },
-    "Add a Space Selector to hide it." : {
-
-    },
     "Add a Sub-Space to %@" : {
 
     },
@@ -8003,6 +8000,9 @@
     "Icon Only Folders" : {
 
     },
+    "Icon Size" : {
+
+    },
     "Icon Type" : {
 
     },
@@ -8391,6 +8391,9 @@
 
     },
     "Keep the address field or Site Controls, so sites can always ask for permission." : {
+
+    },
+    "Keeps its whole size in a Space that pins fewer." : {
 
     },
     "Keeps the Group" : {
@@ -10203,6 +10206,9 @@
         }
       }
     },
+    "Open links at" : {
+
+    },
     "open local file document html pdf archive webarchive mhtml" : {
 
     },
@@ -10217,9 +10223,6 @@
       }
     },
     "Open Location Settings" : {
-
-    },
-    "Open links at" : {
 
     },
     "Open new tabs at" : {
@@ -13106,6 +13109,9 @@
     "Saved tabs stay below your pins until you delete them. Save A weekend away and watch it move above the line." : {
 
     },
+    "Saved tabs stay open, and its menu shows on the line above the open tabs." : {
+
+    },
     "Saves this permission in the current Space. Retry the action on the site afterward" : {
 
     },
@@ -14217,6 +14223,9 @@
 
     },
     "Slot %lld, %@" : {
+
+    },
+    "Small" : {
 
     },
     "Smart Copy/Paste" : {
@@ -15702,9 +15711,6 @@
 
     },
     "The Space is no longer available." : {
-
-    },
-    "The Space Selector shows the Space. Saved tabs stay open." : {
 
     },
     "The Space that opened this Peek is no longer available." : {

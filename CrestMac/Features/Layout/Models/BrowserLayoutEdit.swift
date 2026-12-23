@@ -122,7 +122,7 @@ extension LayoutPieceKind {
     func unsized(id: UUID) -> LayoutPiece {
         LayoutPiece(
             id: id, kind: self, units: 0, grows: false, breadth: 0, weight: 1, holds: nil, lead: 0, startsLine: false,
-            hidesTitle: false)
+            hidesTitle: false, keepsRoom: false, limitsPins: false, iconSize: nil)
     }
 }
 
@@ -137,6 +137,13 @@ extension LayoutPiece {
             id: id, kind: kind, units: units ?? self.units, grows: grows ?? self.grows,
             breadth: breadth ?? self.breadth,
             weight: weight, holds: holds, lead: lead ?? self.lead, startsLine: startsLine,
-            hidesTitle: hidesTitle)
+            hidesTitle: hidesTitle, keepsRoom: keepsRoom, limitsPins: limitsPins, iconSize: iconSize)
+    }
+
+    /// How large the piece draws a Space's crest where its own size is
+    /// `standard`: at the size the person gave its icons, in even points so
+    /// it centres on a whole one.
+    func crestSize(from standard: CGFloat) -> CGFloat {
+        2 * (standard * CGFloat(iconSize?.scale ?? 1) / 2).rounded()
     }
 }

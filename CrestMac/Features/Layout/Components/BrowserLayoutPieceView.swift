@@ -14,6 +14,7 @@ struct BrowserLayoutPieceView: View {
 
     @Environment(\.browserSidebarWidgetRuntime) private var widgetRuntime
     @Environment(\.browserLayoutGrid) private var grid
+    @Environment(\.browserLayoutColumns) private var columns
     @Environment(\.browserLayoutSpansRows) private var spansRows
 
     private var model: BrowserRootModel { context.model }
@@ -38,7 +39,7 @@ struct BrowserLayoutPieceView: View {
         BrowserLayoutComponentRegistry(
             slot: BrowserLayoutComponentSlot(
                 piece: piece, form: form, context: context, grid: grid, plate: plate(sizing), lines: lines,
-                spansRows: spansRows))
+                columns: columns ?? grid.count, spansRows: spansRows))
     }
 
     /// Whether the piece is a widget across a bar or down a rail with

@@ -232,10 +232,19 @@ public sealed partial record DeviceLayout {
     /// its columns after `lead` it leaves empty, a breadth that reaches the
     /// side's end taking the width it is left. The columns it gives up stay
     /// free: what stood beside it, and on the line after it, stays there.
-    internal DeviceLayout Sizing(Guid id, int units, bool grows, int breadth, int lead, LayoutEditFacts facts) {
+    /// The pinned extensions given units take no more than those hold from
+    /// then on; null `units` leave its run as it is.
+    internal DeviceLayout Sizing(Guid id, int? units, bool grows, int breadth, int lead, LayoutEditFacts facts) {
         if (Pieces().FirstOrDefault(piece => piece.Id == id) is not { } piece) return this;
         // A piece that stops growing gives up its share of the room.
-        var sized = piece with { Units = units, Grows = grows, Breadth = breadth, Lead = lead, Weight = grows ? piece.Weight : 1 };
+        var sized = piece with {
+            Units = units ?? piece.Units,
+            Grows = grows,
+            Breadth = breadth,
+            Lead = lead,
+            Weight = grows ? piece.Weight : 1,
+            LimitsPins = piece.LimitsPins || (units is not null && piece.Kind.Role.SizesToPins)
+        };
         var layout = Resizing(sized);
         if (breadth > 0 && layout.ReachesSideEnd(id, facts)) layout = layout.Resizing(sized with { Breadth = 0 });
         return layout.KeepingPlaces(this, id, facts);
@@ -262,7 +271,7 @@ public sealed partial record DeviceLayout {
         var landing = new LayoutLanding(InSideColumn: side is not null, InRail: side?.IsRail == true, Cells: null,
             side is null ? null : facts.Width(side, this), StoodInColumn: false);
         // A size no place allows, so it takes the place's own.
-        return Resizing((piece with { Units = 0, Grows = false, Weight = 1 }).Component.Landing(landing, facts))
+        return Resizing((piece with { Units = 0, Grows = false, Weight = 1, LimitsPins = false }).Component.Landing(landing, facts))
             .KeepingPlaces(this, id, facts);
     }
 
@@ -296,6 +305,16 @@ public sealed partial record DeviceLayout {
     /// The layout with the piece `id` hiding the Space's title when `hides`.
     internal DeviceLayout HidingTitle(Guid id, bool hides) =>
         Pieces().FirstOrDefault(piece => piece.Id == id) is { } piece ? Resizing(piece with { HidesTitle = hides }) : this;
+
+    /// The layout with the piece `id` holding the room of its whole size
+    /// when `keeps`, however few pins a Space has.
+    internal DeviceLayout KeepingRoom(Guid id, bool keeps) =>
+        Pieces().FirstOrDefault(piece => piece.Id == id) is { } piece ? Resizing(piece with { KeepsRoom = keeps }) : this;
+
+    /// The layout with the piece `id` drawing its Spaces' icons at `size`.
+    internal DeviceLayout SizingIcons(Guid id, LayoutIconSize size) =>
+        Pieces().FirstOrDefault(piece => piece.Id == id) is { } piece
+            ? Resizing(piece with { IconSize = size == LayoutIconSize.Standard ? null : size }) : this;
 
     /// The layout with the edge along `edge`, closed, opened `extent` deep:
     /// a side `extent` wide, or a bar one row tall, holding nothing yet.

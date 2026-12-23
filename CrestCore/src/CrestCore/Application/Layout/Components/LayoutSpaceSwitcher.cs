@@ -20,6 +20,12 @@ internal sealed class LayoutSpaceSwitcher(LayoutPiece piece) : LayoutComponent(p
 
     #endregion
 
+    #region Variables
+
+    public override bool DrawsSpaceIcons => true;
+
+    #endregion
+
     #region Actions - Standing Down a Side
 
     /// Down a rail, as tall as its column of `facts`' Spaces; down a wide

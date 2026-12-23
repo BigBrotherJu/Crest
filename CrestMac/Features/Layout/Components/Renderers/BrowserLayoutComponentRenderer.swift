@@ -18,6 +18,8 @@ struct BrowserLayoutComponentSlot {
     /// How many rows of cells the piece's pins stand in across a bar: both
     /// of a two-row bar's where it takes them, and one anywhere else.
     let lines: Int
+    /// How many of a wide side's columns the piece takes.
+    let columns: Int
     /// Whether the piece takes both rows of a two-row bar.
     let spansRows: Bool
 }
@@ -45,9 +47,7 @@ struct BrowserLayoutComponentPicture {
 
     /// The button across a bar as a piece starts.
     @MainActor var sample: LayoutPiece {
-        LayoutPiece(
-            id: UUID(uuid: UUID_NULL), kind: kind, units: units, grows: false, breadth: 0, weight: 1, holds: nil,
-            lead: 0, startsLine: false, hidesTitle: false)
+        kind.unsized(id: UUID(uuid: UUID_NULL)).sized(units: units)
     }
 
     /// How wide the button draws across a bar.

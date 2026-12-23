@@ -16,6 +16,12 @@ internal sealed class LayoutSpaceSelector(LayoutPiece piece) : LayoutComponent(p
 
     #endregion
 
+    #region Variables
+
+    public override bool DrawsSpaceIcons => true;
+
+    #endregion
+
     #region Actions - Showing the Space
 
     /// Whether the field shows the Space's name beside its crest, standing

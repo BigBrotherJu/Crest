@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 
+using CrestCore.Application;
 using CrestCore.Contracts;
 
 using Xunit;
@@ -142,7 +143,7 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
-    public void AHiddenSpaceTitleIsKeptStandsOnlyBesideASpaceSelectorAndLeavesNoSavedTabOutOfReach() {
+    public void AHiddenSpaceTitleIsKeptAndLeavesNoSavedTabOutOfReach() {
         using var directory = new StorageDirectory();
         Guid space;
         var saved = Guid.NewGuid();
@@ -154,13 +155,10 @@ public sealed partial class BrowserContractsTests {
                 TabPlacement.Saved, AfterTabId: null, Shows: false, TabOpening.Beside));
             app.Send(new ExpandSavedTabs(workspace, space, IsExpanded: false));
             var shown = Layout(app.Send(new AdoptDeviceLayout()));
-            var tabs = Piece(shown, LayoutPieceKind.OpenTabs);
-            // Nothing else names the Space, so its title stays.
-            shown = Changed(app, shown, new HideLayoutTitle(tabs.Id, Hides: true));
             Assert.True(app.Query(new DescribeLayout(shown)).ShowsSpaceTitle);
             var folded = app.Workspace(workspace).Current.KnownSpace(space);
             Assert.Equal(folded.Stops(), folded.Drawn(shown).Stops());
-            Changed(app, shown, new AddLayoutPiece(LayoutPieceKind.SpaceSelector, Guid.NewGuid()));
+            Changed(app, shown, new HideLayoutTitle(Piece(shown, LayoutPieceKind.OpenTabs).Id, Hides: true));
         }
         {
             var (relaunched, workspace, _) = DeviceApp(directory);
@@ -197,7 +195,6 @@ public sealed partial class BrowserContractsTests {
         Assert.Null(Closing(fixture.Last));
         var shown = Layout(device.Send(new AdoptDeviceLayout()));
         void Change(LayoutEdit edit) => shown = Layout(device.Send(new ChangeDeviceLayout(edit, LayoutFacts, shown.Revision)));
-        Change(new AddLayoutPiece(LayoutPieceKind.SpaceSelector, Guid.NewGuid()));
         Change(new HideLayoutTitle(Piece(shown, LayoutPieceKind.OpenTabs).Id, Hides: true));
         Assert.Equal(fixture.Saved, Closing(fixture.Open));
 
@@ -279,5 +276,63 @@ public sealed partial class BrowserContractsTests {
         }
         Assert.Equal([LayoutPieceKind.Library, LayoutPieceKind.Reload, LayoutPieceKind.SpaceSwitcher, LayoutPieceKind.PinnedExtensions,
             LayoutPieceKind.Forward, LayoutPieceKind.Back], folded);
+    }
+
+    [Fact]
+    public void PinnedExtensionsShowEveryPinUntilSizedAndThenLeaveNoneOutOfReach() {
+        using var directory = new StorageDirectory();
+        LayoutPiece Pins(int? sized = null) {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+            var pins = Piece(shown, LayoutPieceKind.PinnedExtensions);
+            if (sized is { } units) shown = Changed(app, shown, new SizeLayoutPiece(pins.Id, units, Grows: false, pins.Breadth, pins.Lead));
+            return Piece(shown, LayoutPieceKind.PinnedExtensions);
+        }
+        static LayoutPinnedCells Down(LayoutPiece piece, int pins) =>
+            new LayoutPinnedExtensions(piece).Fit(LayoutForm.Column, columns: 4, lines: 1, pins);
+
+        // As every layout stands before anyone sizes them, an earlier build's among them.
+        var unsized = Pins();
+        Assert.Equal(new(Shown: 3, Cells: 3, Room: 4), Down(unsized, 3));
+        Assert.Equal(new(Shown: 9, Cells: 9, Room: 12), Down(unsized, 9));
+
+        Pins(sized: 1);
+        var sized = Pins();
+        Assert.Equal(new(Shown: 4, Cells: 4, Room: 4), Down(sized, 4));
+        // The last cell holds the rest.
+        Assert.Equal(new(Shown: 3, Cells: 4, Room: 4), Down(sized, 9));
+        Assert.Equal(new(Shown: 0, Cells: 1, Room: 1),
+            new LayoutPinnedExtensions(sized).Fit(LayoutForm.Rail, columns: 1, lines: 1, pins: 2));
+        // One that keeps its room does in every Space that pins any.
+        Assert.Equal(new(Shown: 1, Cells: 4, Room: 4), Down(sized with { KeepsRoom = true }, 1));
+        Assert.Equal(0, Down(sized with { KeepsRoom = true }, 0).Cells);
+    }
+
+    [Fact]
+    public void AWiderPieceLimitsNoPinsAndOneAtItsStartingSizeStopsLimitingThem() {
+        using var directory = new StorageDirectory();
+        DeviceLayout made;
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            var shown = Layout(app.Send(new AdoptDeviceLayout()));
+            var pins = Piece(shown, LayoutPieceKind.PinnedExtensions).Id;
+            shown = Changed(app, shown, new SizeLayoutPiece(pins, Units: null, Grows: false, Breadth: 3, Lead: 0));
+            Assert.False(Piece(shown, LayoutPieceKind.PinnedExtensions).LimitsPins);
+            shown = Changed(app, shown, new SizeLayoutPiece(pins, Units: 2, Grows: false, Breadth: 3, Lead: 0));
+            Assert.True(Piece(shown, LayoutPieceKind.PinnedExtensions).LimitsPins);
+            shown = Changed(app, shown, new ResetLayoutPieceSize(pins));
+            Assert.False(Piece(shown, LayoutPieceKind.PinnedExtensions).LimitsPins);
+
+            shown = Changed(app, shown, new KeepLayoutPieceRoom(pins, Keeps: true));
+            made = Changed(app, shown, new SizeLayoutIcons(Piece(shown, LayoutPieceKind.SpaceSwitcher).Id, LayoutIconSize.Large));
+        }
+        var (relaunched, _, _) = DeviceApp(directory);
+        using var closing = relaunched;
+        var kept = Layout(relaunched.Send(new AdoptDeviceLayout()));
+        Assert.Equal(made, kept);
+        Assert.True(Piece(kept, LayoutPieceKind.PinnedExtensions).KeepsRoom);
+        Assert.Equal(LayoutIconSize.Large, Piece(kept, LayoutPieceKind.SpaceSwitcher).IconSize);
     }
 }

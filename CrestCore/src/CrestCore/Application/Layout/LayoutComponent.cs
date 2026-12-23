@@ -32,6 +32,9 @@ internal abstract class LayoutComponent {
     /// which it may hide.
     public virtual bool HasTitle => false;
 
+    /// Whether it draws Spaces' icons, at a size of the person's choosing.
+    public virtual bool DrawsSpaceIcons => false;
+
     /// The Site Controls it holds while a page's prompts ask from it though
     /// the layout's own can't show them, or nil where it holds no buttons.
     public virtual LayoutHeldButton? AskingSiteControls => null;

@@ -47,7 +47,7 @@ struct BrowserLayoutPlan {
     /// The strip along the window's edge that shows a bar hidden until
     /// pointed at.
     nonisolated static let revealStrip: CGFloat = 5
-    /// How large a Space's crest draws in its cell down a rail.
+    /// How large a Space's crest draws in its cell down a rail, or alone.
     nonisolated static let railCrest: CGFloat = 18
     /// How tall the Widgets piece stands down a wide side in the editor: the
     /// deck's front widget in the look the person chose.
@@ -133,9 +133,6 @@ struct BrowserLayoutPlan {
     /// The bars that always show, whatever their regions say of hiding, as
     /// the core names them.
     let keptShown: [LayoutEdge]
-    /// Whether a piece names the shown Space, so the open tabs may hide its
-    /// title, as the core says.
-    let namesSpace: Bool
     /// Whether the open tabs stand under the shown Space's title, which
     /// folds its saved tabs away, as the core says.
     let showsSpaceTitle: Bool
@@ -184,7 +181,6 @@ struct BrowserLayoutPlan {
         let description = try? CrestCore.answer(DescribeLayout(layout: layout))
         keptInView = description?.keptInView ?? []
         keptShown = description?.keptShown ?? []
-        namesSpace = description?.namesSpace ?? false
         showsSpaceTitle = description?.showsSpaceTitle ?? true
         let sides = layout.regions.filter { $0.edge.isSide && $0.extent > 0 }.map { Side(region: $0, core: nil) }
         primary = sides.first { $0.region.edge == description?.sidebar }

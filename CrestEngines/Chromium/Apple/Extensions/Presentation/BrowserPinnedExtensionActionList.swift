@@ -38,8 +38,10 @@ struct BrowserPinnedExtensionActionList: View {
     var body: some View {
         let ordered = orderedActions
         let order = ordered.map(\.id)
-        let layout = slotLayout(for: order)
-        let tiles = ordered.map { action in
+        let shown = arrangement.shown ?? ordered.count
+        let rest = Array(ordered.dropFirst(shown))
+        let layout = slotLayout(for: Array(order.prefix(shown)), overflows: !rest.isEmpty)
+        let tiles = ordered.prefix(shown).map { action in
             (
                 id: action.id,
                 view: BrowserPinnedExtensionActionButton(
@@ -56,11 +58,16 @@ struct BrowserPinnedExtensionActionList: View {
         }
         Group {
             if arrangement.isOnCells {
-                // On a layout's cells the piece keeps the room its size
-                // holds, which never scrolls.
+                // On a layout's cells the piece never scrolls: the pins past
+                // its size stand behind the button in its last cell.
                 layout {
                     ForEach(tiles, id: \.id) { @Sendable tile in
                         tile.view
+                    }
+                    if !rest.isEmpty {
+                        BrowserPinnedExtensionOverflowButton(
+                            actions: rest, prepare: prepare, choose: { _ in false }, perform: perform,
+                            presentMenu: presentMenu, cell: arrangement.tile)
                     }
                 }
                 .onGeometryChange(for: CGRect.self) {
@@ -132,9 +139,9 @@ struct BrowserPinnedExtensionActionList: View {
     }
 
     /// The row's slots for `ids`, with the gap a tile carried from this strip
-    /// holds open.
-    private func slotLayout(for ids: [String]) -> BrowserPinnedExtensionSlotLayout {
-        var layout = BrowserPinnedExtensionSlotLayout(ids: ids, arrangement: arrangement)
+    /// holds open, and the one of the button for the rest where it `overflows`.
+    private func slotLayout(for ids: [String], overflows: Bool) -> BrowserPinnedExtensionSlotLayout {
+        var layout = BrowserPinnedExtensionSlotLayout(ids: ids, arrangement: arrangement, overflows: overflows)
         if let reordering, let lift = tileLift?.lift, lift.landing == nil, lift.spaceID == reordering.space.id {
             layout.liftedID = lift.extensionID
             layout.gapIndex = lift.gapIndex
@@ -159,7 +166,7 @@ struct BrowserPinnedExtensionActionList: View {
         BrowserPinnedExtensionLiftSource(
             action: action, order: order, room: room,
             slots: BrowserPinnedExtensionSlotLayout(
-                ids: order, arrangement: layout.arrangement),
+                ids: layout.ids, arrangement: layout.arrangement, overflows: layout.overflows),
             reordering: isReorderable ? reordering : nil, tileLift: tileLift)
     }
 }
@@ -170,7 +177,7 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
     // MARK: - Variables
 
     let action: BrowserExtensionActionPresentation
-    /// The strip's tiles, in the order it shows them.
+    /// Every pin, in order, those behind the overflow button among them.
     let order: [String]
     /// Where the tiles' room is in the window.
     let room: CGRect
@@ -187,7 +194,7 @@ private struct BrowserPinnedExtensionLiftSource: ViewModifier {
     // MARK: - Actions - Presentation
 
     func body(content: Content) -> some View {
-        if reordering != nil, tileLift != nil, order.count > 1 {
+        if reordering != nil, tileLift != nil, slots.ids.count > 1 {
             content.modifier(BrowserPlatformSidebarReorderLiftGesture(moved: moved, released: released))
         } else {
             content

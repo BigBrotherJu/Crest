@@ -98,6 +98,9 @@ extension EnvironmentValues {
     /// The columns the rows here stand on: their side's, or the sidebar's
     /// carried across a bar.
     @Entry var browserLayoutGrid = BrowserLayoutGrid.designed
+    /// How many of a wide side's columns the piece here takes, or nil where
+    /// it takes the whole side.
+    @Entry var browserLayoutColumns: Int?
     /// Whether the piece here takes both rows of a two-row bar.
     @Entry var browserLayoutSpansRows = false
 }

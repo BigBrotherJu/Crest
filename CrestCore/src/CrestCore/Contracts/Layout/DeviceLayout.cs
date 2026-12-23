@@ -162,16 +162,11 @@ public sealed partial record DeviceLayout(int Schema, long Revision, bool IsCust
     /// holds pieces of its own, which would otherwise stand alone.
     internal bool KeepsShown(LayoutEdge bar) => Corners.Any(corner => corner.Corner.Bar == bar && corner.Owner.HoldsPieces);
 
-    /// Whether a piece of the layout names the shown Space, so the open tabs
-    /// may stand without its title.
-    internal bool NamesSpace => Pieces().Any(piece => piece.Kind == LayoutPieceKind.SpaceSelector);
-
     /// Whether the open tabs stand under the shown Space's title, which folds
-    /// its saved tabs away: down a wide side, unless they hide it while the
-    /// layout names the Space. Anywhere else nothing opens the saved tabs
-    /// again, so they always show.
+    /// its saved tabs away: down a wide side, unless they hide it. Anywhere
+    /// else nothing opens the saved tabs again, so they always show.
     internal bool ShowsSpaceTitle => Regions.Any(region => region.Edge.IsSide && !region.IsRail && region.Items.Any(item =>
-        item is LayoutPiece piece && piece.Component.HasTitle && !(piece.HidesTitle && NamesSpace)));
+        item is LayoutPiece piece && piece.Component.HasTitle && !piece.HidesTitle));
 
     /// Every piece the layout holds, in edge order, then its corners'.
     internal IEnumerable<LayoutPiece> Pieces() =>

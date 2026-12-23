@@ -23,6 +23,12 @@ struct BrowserPinnedExtensionSlotLayout: Layout {
     var liftedID: String?
     /// The slot the gap holds open for the carried tile.
     var gapIndex = 0
+    /// Whether the button for the pins past the last tile stands in the slot
+    /// after it.
+    var overflows = false
+
+    /// How many slots the row takes: its tiles', and the button's.
+    private var count: Int { ids.count + (overflows ? 1 : 0) }
 
     /// The row's slots: every tile but the carried one, and the gap it would
     /// land in.
@@ -38,19 +44,19 @@ struct BrowserPinnedExtensionSlotLayout: Layout {
     /// The frame of the slot at `index` in room `width` wide whose first
     /// slot starts at `origin`.
     func frame(ofSlot index: Int, width: CGFloat, from origin: CGPoint) -> CGRect {
-        arrangement.frame(ofSlot: index, count: ids.count, width: width, from: origin)
+        arrangement.frame(ofSlot: index, count: count, width: width, from: origin)
     }
 
     /// The slot a tile whose top leading corner is at `corner` lands in, in
     /// room `width` wide whose first slot starts at `origin`.
     func slot(at corner: CGPoint, width: CGFloat, from origin: CGPoint) -> Int {
-        arrangement.slot(at: corner, count: ids.count, width: width, from: origin)
+        arrangement.slot(at: corner, among: ids.count, of: count, width: width, from: origin)
     }
 
     // MARK: - Actions - Layout
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let size = arrangement.size(of: ids.count, width: proposal.width.flatMap { $0.isFinite ? $0 : nil })
+        let size = arrangement.size(of: count, width: proposal.width.flatMap { $0.isFinite ? $0 : nil })
         // The strip keeps its row of tiles' room even with none in it.
         return arrangement.isOnCells
             ? size : CGSize(width: size.width, height: arrangement.tile.height)
@@ -59,8 +65,9 @@ struct BrowserPinnedExtensionSlotLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let slots = slots
         let tile = ProposedViewSize(arrangement.tile)
-        for (index, subview) in subviews.enumerated() where ids.indices.contains(index) {
-            let slot = slots.firstIndex(of: .tile(ids[index])) ?? index
+        // The button for the rest comes after the tiles, and keeps its slot.
+        for (index, subview) in subviews.enumerated() where index < count {
+            let slot = ids.indices.contains(index) ? slots.firstIndex(of: .tile(ids[index])) ?? index : index
             subview.place(
                 at: frame(ofSlot: slot, width: bounds.width, from: bounds.origin).origin, anchor: .topLeading,
                 proposal: tile)

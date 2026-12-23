@@ -76,6 +76,7 @@ struct SpaceSidebarBrowsingContent: View {
                             VStack(spacing: 0) {
                                 item(place.item, layoutParts, listContext, hasPinnedTabs: hasPinnedTabs)
                             }
+                            .environment(\.browserLayoutColumns, place.columns)
                         }
                     }
                 }
@@ -189,18 +190,24 @@ struct SpaceSidebarBrowsingContent: View {
             isPrivateBrowsing: browser.isPrivateBrowsing,
             isSavedTabsExpanded: $isSavedTabsExpanded,
             capabilities: capabilities,
-            actions: BrowserSpaceHeaderActions(
-                openNewTab: openNewTab,
-                createFolder: beginCreatingFolder,
-                collapseAllFolders: { _ = tabActions.collapseAllFolders() },
-                canCollapseAllFolders: { tabActions.canCollapseAllFolders },
-                tidyOpenTabs: { tabActions.startTidying() },
-                canTidyOpenTabs: { tabActions.canTidy },
-                showHistory: showHistory,
-                clearOtherTabs: { _ = tabActions.clearCurrentTabs(keepingShownTab: true) },
-                clearAllTabs: { _ = tabActions.clearCurrentTabs(keepingShownTab: false) },
-                toggleSavedTabs: toggleSavedTabs
-            )
+            actions: titleActions
+        )
+    }
+
+    /// What the Space's title offers, or the seam over its open tabs where
+    /// the title is hidden.
+    private var titleActions: BrowserSpaceHeaderActions {
+        BrowserSpaceHeaderActions(
+            openNewTab: openNewTab,
+            createFolder: beginCreatingFolder,
+            collapseAllFolders: { _ = tabActions.collapseAllFolders() },
+            canCollapseAllFolders: { tabActions.canCollapseAllFolders },
+            tidyOpenTabs: { tabActions.startTidying() },
+            canTidyOpenTabs: { tabActions.canTidy },
+            showHistory: showHistory,
+            clearOtherTabs: { _ = tabActions.clearCurrentTabs(keepingShownTab: true) },
+            clearAllTabs: { _ = tabActions.clearCurrentTabs(keepingShownTab: false) },
+            toggleSavedTabs: toggleSavedTabs
         )
     }
 
@@ -269,7 +276,8 @@ struct SpaceSidebarBrowsingContent: View {
             space: space, window: window, favicons: browser.core.state.favicons, browser: browser,
             spaceAccess: spaceAccess, pageAccess: pageAccess, tabActions: tabActions, capabilities: capabilities,
             promotionNamespaces: [.current: tabPromotionNamespace], select: activate,
-            restoreSavedLocation: restoreSavedLocation, actsAsShown: actsAsShown, alwaysShowsSavedTabs: !showsTitle)
+            restoreSavedLocation: restoreSavedLocation, actsAsShown: actsAsShown, alwaysShowsSavedTabs: !showsTitle,
+            titleActions: showsTitle ? nil : titleActions)
     }
 
     private var pageAccess: BrowserSidebarPageAccess {

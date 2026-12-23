@@ -149,7 +149,7 @@ final class BrowserLayoutEditorSession {
     /// it, so the session follows the pointer to the release itself.
     @ObservationIgnored private var pointerMonitor: Any?
     @ObservationIgnored private weak var followedWindow: NSWindow?
-    @ObservationIgnored private let core: CrestCore
+    @ObservationIgnored let core: CrestCore
     /// The window the editor lies over, which keeps its sidebar's width.
     @ObservationIgnored private weak var model: BrowserRootModel?
     /// The presets the core offers over the layout they were last asked for.
@@ -414,10 +414,11 @@ final class BrowserLayoutEditorSession {
     // MARK: - Actions - Sizing
 
     /// Shows `piece` at the size it now has, in its run and across its side,
-    /// while its handle is dragged, where the core keeps it so.
-    func size(_ piece: LayoutPiece) {
+    /// while its handle is dragged, where the core keeps it so: only how
+    /// wide it stands unless the handle sizes it `alongRun`.
+    func size(_ piece: LayoutPiece, alongRun: Bool) {
         guard let shown, drag == nil else { return }
-        let edit = Self.sizing(piece)
+        let edit = Self.sizing(piece, alongRun: alongRun)
         let edited = editing(edit, in: shown)
         guard edited.problem == nil else { return }
         draftSizing(edit, edited.layout == shown ? nil : edited.layout)
@@ -459,11 +460,13 @@ final class BrowserLayoutEditorSession {
 
     /// The edit that sizes the piece `piece` names as it now stands: its
     /// units, whether it grows, and the columns it takes and leaves empty
-    /// before it, and nothing else of it.
-    private static func sizing(_ piece: LayoutPiece) -> LayoutEdit {
+    /// before it, and nothing else of it. One not sized `alongRun` keeps the
+    /// units it has.
+    private static func sizing(_ piece: LayoutPiece, alongRun: Bool = true) -> LayoutEdit {
         .sizeLayoutPiece(
             SizeLayoutPiece(
-                id: piece.id, units: piece.units, grows: piece.grows, breadth: piece.breadth, lead: piece.lead))
+                id: piece.id, units: alongRun ? piece.units : nil, grows: piece.grows, breadth: piece.breadth,
+                lead: piece.lead))
     }
 
     // MARK: - Actions - Edges
@@ -739,6 +742,17 @@ final class BrowserLayoutEditorSession {
     /// or under it again.
     func setHidesTitle(of piece: LayoutPiece, _ hides: Bool) {
         change(.hideLayoutTitle(HideLayoutTitle(id: piece.id, hides: hides)))
+    }
+
+    /// Keeps `piece` its whole size in every Space when `keeps`, or lets it
+    /// take only the room its pins need.
+    func setKeepsRoom(of piece: LayoutPiece, _ keeps: Bool) {
+        change(.keepLayoutPieceRoom(KeepLayoutPieceRoom(id: piece.id, keeps: keeps)))
+    }
+
+    /// Draws the Space icons in `piece` as large as `size`.
+    func setIconSize(of piece: LayoutPiece, _ size: LayoutIconSize) {
+        change(.sizeLayoutIcons(SizeLayoutIcons(id: piece.id, size: size)))
     }
 
     /// Keeps `piece` at the size it now has.

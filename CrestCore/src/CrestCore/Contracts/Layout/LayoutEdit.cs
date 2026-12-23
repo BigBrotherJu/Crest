@@ -113,7 +113,9 @@ public sealed record RemoveLayoutPiece(Guid Id) : LayoutEdit {
 /// `Breadth` of its columns after `Lead` it leaves empty, a breadth that
 /// reaches the side's end taking the width it is left. A piece that stops
 /// growing gives up its share of the room; nothing else of it changes.
-public sealed record SizeLayoutPiece(Guid Id, int Units, bool Grows, int Breadth, int Lead) : LayoutEdit {
+/// Null `Units` size only how wide it stands. The pinned extensions show
+/// every pin until they are given units, and no more than those hold after.
+public sealed record SizeLayoutPiece(Guid Id, int? Units, bool Grows, int Breadth, int Lead) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.Sizing(Id, Units, Grows, Breadth, Lead, facts);
 }
@@ -154,6 +156,20 @@ public sealed record SetLayoutHeldButton(Guid Id, bool Leads, bool ShowsOnHover)
 public sealed record HideLayoutTitle(Guid Id, bool Hides) : LayoutEdit {
     internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
         layout.HidingTitle(Id, Hides);
+}
+
+/// The pinned extensions `Id` holding the room of their whole size in every
+/// Space that pins any when `Keeps`, or taking only the room the shown
+/// Space's pins need.
+public sealed record KeepLayoutPieceRoom(Guid Id, bool Keeps) : LayoutEdit {
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.KeepingRoom(Id, Keeps);
+}
+
+/// The way between Spaces `Id` drawing their icons at `Size`.
+public sealed record SizeLayoutIcons(Guid Id, LayoutIconSize Size) : LayoutEdit {
+    internal override DeviceLayout Applied(DeviceLayout layout, LayoutEditFacts facts, Func<DeviceLayout, LayoutProblem?> check) =>
+        layout.SizingIcons(Id, Size);
 }
 
 /// The edge along `Edge`, closed, opened `Extent` deep: a side as wide as

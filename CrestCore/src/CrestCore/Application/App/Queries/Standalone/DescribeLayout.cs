@@ -10,7 +10,7 @@ public sealed record DescribeLayout(DeviceLayout Layout) : StandaloneQuery<Layou
 
     internal override LayoutDescription Answer(StandaloneContext context) =>
         new(Layout.Sidebar?.Edge, [.. Layout.Pieces().Where(Layout.KeepsInView).Select(piece => piece.Id)],
-            [.. LayoutEdge.All.Where(Layout.KeepsShown)], Layout.NamesSpace, Layout.ShowsSpaceTitle);
+            [.. LayoutEdge.All.Where(Layout.KeepsShown)], Layout.ShowsSpaceTitle);
 
     #endregion
 }

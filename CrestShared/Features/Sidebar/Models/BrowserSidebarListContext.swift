@@ -40,6 +40,9 @@ struct BrowserSidebarListContext {
     /// the list stands without the Space's title, the one thing that unfolds
     /// them.
     var alwaysShowsSavedTabs = false
+    /// What the Space's title offers, where the list stands without it and
+    /// the seam over the open tabs offers it instead.
+    var titleActions: BrowserSpaceHeaderActions?
 
     /// The Space as the actions name it. A Space keeps its profile while it is
     /// on screen; a new profile is a new page.
@@ -194,5 +197,6 @@ extension BrowserSidebarListContext: Equatable {
             && lhs.capabilities == rhs.capabilities && lhs.promotionNamespaces == rhs.promotionNamespaces
             && (lhs.restoreSavedLocation == nil) == (rhs.restoreSavedLocation == nil)
             && lhs.actsAsShown == rhs.actsAsShown && lhs.alwaysShowsSavedTabs == rhs.alwaysShowsSavedTabs
+            && (lhs.titleActions == nil) == (rhs.titleActions == nil)
     }
 }
