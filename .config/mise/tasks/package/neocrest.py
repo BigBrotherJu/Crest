@@ -23,6 +23,7 @@ SPARKLE_PUBLIC_ED_KEY = "AyRD5rni5LGF9N7aVokA6E/TGRtHIx9BpPGu3ayU9Y8="
 USER_DATA_SUBPATH = "Library/Application Support/NeoCrest/Chromium"
 
 ENGINE_APP_ENTITLEMENTS = {
+    "com.apple.security.cs.disable-library-validation": True,
     "com.apple.security.device.audio-input": True,
     "com.apple.security.device.bluetooth": True,
     "com.apple.security.device.camera": True,
@@ -31,6 +32,7 @@ ENGINE_APP_ENTITLEMENTS = {
     "com.apple.security.personal-information.location": True,
     "com.apple.security.personal-information.photos-library": True,
 }
+LIBRARY_VALIDATION_ENTITLEMENT = "com.apple.security.cs.disable-library-validation"
 JIT_ENTITLEMENT = "com.apple.security.cs.allow-jit"
 BUNDLE_SUFFIXES = {".app", ".framework", ".xpc", ".appex", ".plugin", ".docktileplugin", ".bundle"}
 MACHO_MAGICS = {b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca"}
@@ -217,7 +219,12 @@ def sign_bundle(output: Path, identity: str):
             subprocess.run(command + [str(path)], check=True)
 
     for path in signing_order(output):
-        codesign(path, {JIT_ENTITLEMENT: True} if path.is_dir() and needs_jit(path) else None)
+        entitlements = None
+        if path.is_dir() and path.suffix in {".app", ".xpc"}:
+            entitlements = {LIBRARY_VALIDATION_ENTITLEMENT: True}
+            if needs_jit(path):
+                entitlements[JIT_ENTITLEMENT] = True
+        codesign(path, entitlements)
 
     # Contents/MacOS/Chromium is a sibling executable alongside CFBundleExecutable (NeoCrest),
     # so sign it explicitly before sealing the outer .app bundle.
