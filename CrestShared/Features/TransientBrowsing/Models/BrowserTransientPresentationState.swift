@@ -30,6 +30,14 @@ struct BrowserTransientPresentationState {
     /// The share the card takes of the room its controls and insets leave
     /// it, where the shell lets the person choose it.
     var cardShare: CGFloat = 1
+    /// Whether the card is expanding to fill the tab content area before
+    /// promoting its page into a full tab.
+    var isExpanding: Bool = false
+    /// The corner radius of the tab content area the card expands into.
+    var expandedCornerRadius: CGFloat? = nil
+    /// The fill colour shown in the extra space revealed while the card
+    /// expands with its web content frozen at its resting size.
+    var expandFillColor: Color? = nil
 
     // MARK: - Growing out of the source link
 
@@ -62,9 +70,10 @@ struct BrowserTransientPresentationState {
     }
 
     /// The controls show once the card has grown, and on a card the person
-    /// pulls, which carries them as it grows.
+    /// pulls, which carries them as it grows. They fade out while expanding.
     var controlsOpacity: Double {
-        isCardExpanded || motionState != nil ? 1 : 0
+        guard !isExpanding else { return 0 }
+        return isCardExpanded || motionState != nil ? 1 : 0
     }
 
     // MARK: - The scrim behind it
@@ -72,7 +81,7 @@ struct BrowserTransientPresentationState {
     /// The scrim rests dimmer while the overlay is only staged behind a press,
     /// and is absent until the card itself is on screen.
     var scrimOpacity: Double {
-        guard dimsBackground else { return 0 }
+        guard dimsBackground, !isExpanding else { return 0 }
         // Pulling the card provides the emphasis without dimming the source,
         // and a pull that returns to its link never dimmed it. A Peek that has
         // committed keeps its motion state until it closes, so the state alone

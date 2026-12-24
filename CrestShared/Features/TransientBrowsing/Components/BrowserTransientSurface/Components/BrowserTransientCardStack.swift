@@ -45,9 +45,15 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
     @State private var cardFrame: CGRect?
 
     var body: some View {
-        VStack(
-            alignment: arrangement.controlAlignment,
-            spacing: arrangement.controlSpacing
+        BrowserTransientExpandableStackLayout(
+            placesControlsAboveCard: arrangement.placesControlsAboveCard,
+            controlAlignment: arrangement.controlAlignment,
+            controlSpacing: arrangement.controlSpacing,
+            cardMaxSize: cardSize,
+            cardShare: state.cardShare,
+            expandOutset: expandOutset,
+            layoutDirection: state.layoutDirection,
+            expandProgress: state.isExpanding ? 1 : 0
         ) {
             if arrangement.placesControlsAboveCard {
                 actionBar.modifier(BrowserTransientStagePartReport(part: .controls))
@@ -57,6 +63,7 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
                 actionBar.modifier(BrowserTransientStagePartReport(part: .controls))
             }
         }
+        .animation(CrestMotion.peekExpand.unlessReducingMotion(state.reduceMotion), value: state.isExpanding)
         // A card the person pulls carries its controls with it as it grows
         // and springs into place.
         .modifier(
@@ -75,7 +82,7 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
             reportFrame($0)
         }
         // The page's frame is the part of the overlay the scrim dims.
-        .padding(arrangement.contentInsets(safeAreaInsets: safeAreaInsets, pageInsets: state.scrimInsets))
+        .padding(stackContentInsets)
         .modifier(BrowserTransientContentRegion(region: contentRegion))
         .coordinateSpace(.named(Self.layoutSpaceName))
         .scaleEffect(
@@ -132,11 +139,12 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
             vocabulary: vocabulary,
             reduceMotion: state.reduceMotion,
             reduceTransparency: state.reduceTransparency,
+            isExpanding: state.isExpanding,
+            expandedCornerRadius: state.expandedCornerRadius,
+            expandFillColor: state.expandFillColor,
             restore: actions.restore,
             webContent: webContent
         )
-        .modifier(BrowserTransientCardSize(size: cardSize))
-        .modifier(BrowserTransientCardShare(share: state.cardShare))
         .scaleEffect(
             x: pageCardScale.width,
             y: pageCardScale.height,
@@ -174,6 +182,22 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
         )
     }
 
+    private var stackContentInsets: EdgeInsets {
+        arrangement.contentInsets(safeAreaInsets: safeAreaInsets, pageInsets: state.scrimInsets)
+    }
+
+    /// How far the card expands past the resting stack bounds to align with
+    /// the full tab content area inside `scrimInsets`.
+    private var expandOutset: EdgeInsets {
+        let insets = stackContentInsets
+        return EdgeInsets(
+            top: max(0, insets.top - state.scrimInsets.top),
+            leading: max(0, insets.leading - state.scrimInsets.leading),
+            bottom: max(0, insets.bottom - state.scrimInsets.bottom),
+            trailing: max(0, insets.trailing - state.scrimInsets.trailing)
+        )
+    }
+
     private var cardSize: CGSize? {
         arrangement.cardSize(in: contentRegion?.size ?? availableSize)
     }
@@ -194,47 +218,83 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
 
 // MARK: - Arrangement-shaped layout
 
-/// The arrangement's card size, as far as the room its insets and controls
-/// leave allows: a page column beside a tablet's sidebar can be narrower than
-/// the card the screen would float.
-private struct BrowserTransientCardSize: ViewModifier {
-    let size: CGSize?
+/// Places the action bar and page card at rest, and smoothly interpolates the
+/// page card from its resting rect to the full tab content area when promoting.
+private struct BrowserTransientExpandableStackLayout: Layout {
+    let placesControlsAboveCard: Bool
+    let controlAlignment: HorizontalAlignment
+    let controlSpacing: CGFloat
+    let cardMaxSize: CGSize?
+    let cardShare: CGFloat
+    let expandOutset: EdgeInsets
+    let layoutDirection: LayoutDirection
+    nonisolated var expandProgress: CGFloat
 
-    func body(content: Content) -> some View {
-        if let size {
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .frame(maxWidth: size.width, maxHeight: size.height)
-        } else {
-            content
-        }
-    }
-}
-
-/// The share of the room its controls and insets leave the card that the
-/// person chose, centred in that room, so a share holds at any window size.
-private struct BrowserTransientCardShare: ViewModifier {
-    let share: CGFloat
-
-    func body(content: Content) -> some View {
-        ShareLayout(share: share) { content }
+    nonisolated var animatableData: CGFloat {
+        get { expandProgress }
+        set { expandProgress = newValue }
     }
 
-    private struct ShareLayout: Layout {
-        let share: CGFloat
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: proposal.width ?? 0, height: proposal.height ?? 0)
+    }
 
-        func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-            subviews.first?.sizeThatFits(shared(proposal)) ?? .zero
-        }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        let controls = placesControlsAboveCard ? subviews[0] : subviews[1]
+        let card = placesControlsAboveCard ? subviews[1] : subviews[0]
 
-        func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-            subviews.first?.place(
-                at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: shared(proposal))
+        let barSize = controls.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil))
+        let barX: CGFloat
+        switch controlAlignment {
+        case .leading:
+            barX = layoutDirection == .rightToLeft ? bounds.maxX - barSize.width : bounds.minX
+        case .trailing:
+            barX = layoutDirection == .rightToLeft ? bounds.minX : bounds.maxX - barSize.width
+        default:
+            barX = bounds.midX - barSize.width / 2
         }
+        let barY = placesControlsAboveCard ? bounds.minY : bounds.maxY - barSize.height
+        controls.place(
+            at: CGPoint(x: barX, y: barY),
+            anchor: .topLeading,
+            proposal: ProposedViewSize(barSize)
+        )
 
-        private func shared(_ proposal: ProposedViewSize) -> ProposedViewSize {
-            ProposedViewSize(width: proposal.width.map { $0 * share }, height: proposal.height.map { $0 * share })
-        }
+        let slotY = placesControlsAboveCard ? bounds.minY + barSize.height + controlSpacing : bounds.minY
+        let slotHeight = max(0, bounds.height - barSize.height - controlSpacing)
+        let boundedWidth = cardMaxSize.map { min(bounds.width, $0.width) } ?? bounds.width
+        let boundedHeight = cardMaxSize.map { min(slotHeight, $0.height) } ?? slotHeight
+        let restWidth = boundedWidth * cardShare
+        let restHeight = boundedHeight * cardShare
+        let restRect = CGRect(
+            x: bounds.midX - restWidth / 2,
+            y: slotY + (slotHeight - restHeight) / 2,
+            width: restWidth,
+            height: restHeight
+        )
+
+        let leftOutset = layoutDirection == .rightToLeft ? expandOutset.trailing : expandOutset.leading
+        let rightOutset = layoutDirection == .rightToLeft ? expandOutset.leading : expandOutset.trailing
+        let targetRect = CGRect(
+            x: bounds.minX - leftOutset,
+            y: bounds.minY - expandOutset.top,
+            width: bounds.width + leftOutset + rightOutset,
+            height: bounds.height + expandOutset.top + expandOutset.bottom
+        )
+
+        let t = expandProgress
+        let currentRect = CGRect(
+            x: restRect.origin.x + (targetRect.origin.x - restRect.origin.x) * t,
+            y: restRect.origin.y + (targetRect.origin.y - restRect.origin.y) * t,
+            width: max(0, restRect.width + (targetRect.width - restRect.width) * t),
+            height: max(0, restRect.height + (targetRect.height - restRect.height) * t)
+        )
+        card.place(
+            at: currentRect.origin,
+            anchor: .topLeading,
+            proposal: ProposedViewSize(currentRect.size)
+        )
     }
 }
 

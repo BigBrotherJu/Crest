@@ -24,8 +24,10 @@ struct BrowserPeekUnlockedContent: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     @State private var retainedMotionState: BrowserPeekMotionState?
+    @State private var expandingDestination: BrowserSpaceRuntimeAssignment?
     /// The stage the card moves on and the scrim fades on.
     @State private var stage = BrowserPeekStage()
 
@@ -42,8 +44,8 @@ struct BrowserPeekUnlockedContent: View {
             webContent
         }
         .modifier(taskLifecycle)
-        // A card on its way back into its link takes no more clicks.
-        .allowsHitTesting(!model.isPullStaged && model.motionState?.returnsToSource != true)
+        // A card on its way back into its link or expanding into a tab takes no more clicks.
+        .allowsHitTesting(!model.isPullStaged && model.motionState?.returnsToSource != true && expandingDestination == nil)
         .onChange(of: model.motionState) { _, state in
             if let state { retainedMotionState = state }
         }
@@ -52,6 +54,12 @@ struct BrowserPeekUnlockedContent: View {
             try? await Task.sleep(for: .seconds(reduceMotion ? 0 : BrowserPeekPace.chosen.settlingDuration))
             guard !Task.isCancelled else { return }
             model.finishReturningPull()
+        }
+        .task(id: expandingDestination) {
+            guard let destination = expandingDestination else { return }
+            try? await Task.sleep(for: .seconds(CrestMotion.peekExpandTransition))
+            guard !Task.isCancelled else { return }
+            _ = model.promote(to: destination)
         }
         .modifier(
             BrowserPeekInputLifecycleModifier(
@@ -96,8 +104,18 @@ struct BrowserPeekUnlockedContent: View {
             motionState: model.motionState ?? retainedMotionState,
             dimsBackground: model.browser.linkPreferences.preferences.dimsPageBehindPeek,
             scrimInsets: frameInsets,
-            cardShare: CGFloat(BrowserDeviceAppearanceStore.shared.peekSize)
+            cardShare: CGFloat(BrowserDeviceAppearanceStore.shared.peekSize),
+            isExpanding: expandingDestination != nil,
+            expandedCornerRadius: BrowserChromeAppearance.device(windowCornerRadius: nil).pageCornerRadius,
+            expandFillColor: expandFillColor
         )
+    }
+
+    private var expandFillColor: Color {
+        if let themeColor = model.page?.themeColor?.usingColorSpace(.sRGB), themeColor.alphaComponent > 0.9 {
+            return Color(nsColor: themeColor)
+        }
+        return colorScheme == .dark ? CrestBrandTheme.canvas : .white
     }
 
     private var pageStatus: BrowserTransientPageStatus {
@@ -134,6 +152,7 @@ struct BrowserPeekUnlockedContent: View {
     /// in reverse, while the scrim fades. With Reduce Motion, or where it
     /// cannot, it fades out.
     private func dismiss() {
+        guard expandingDestination == nil else { return }
         var closesIntoSource = false
         withAnimation(dismissAnimation) {
             closesIntoSource = !reduceMotion && model.closeIntoSource()
@@ -145,7 +164,12 @@ struct BrowserPeekUnlockedContent: View {
     }
 
     private func promote(_ assignment: BrowserSpaceRuntimeAssignment) {
-        _ = model.promote(to: assignment)
+        guard expandingDestination == nil else { return }
+        guard !reduceMotion, model.page != nil else {
+            _ = model.promote(to: assignment)
+            return
+        }
+        expandingDestination = assignment
     }
 
     private var dismissAnimation: Animation? {

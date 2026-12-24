@@ -19,20 +19,32 @@ struct BrowserTransientPageCard<WebContent: View>: View {
     let vocabulary: BrowserTransientOverlayVocabulary
     let reduceMotion: Bool
     let reduceTransparency: Bool
+    var isExpanding: Bool = false
+    var expandedCornerRadius: CGFloat? = nil
+    var expandFillColor: Color? = nil
     let restore: () -> Void
     @ViewBuilder let webContent: () -> WebContent
     @State private var isWebContentVisible = false
+    @State private var restingContentSize: CGSize = .zero
 
     var body: some View {
         Group {
             if pageStatus.webContentOwnsReveal {
-                pageContent
+                frozenOrLivePageContent
             } else {
                 revealsAfterCommit
             }
         }
+        .onGeometryChange(for: CGSize.self) { proxy in
+            proxy.size
+        } action: { size in
+            guard !isExpanding, size.width > 0, size.height > 0 else { return }
+            restingContentSize = size
+        }
         .background {
-            if pageStatus.webContentOwnsReveal {
+            if isExpanding, let expandFillColor {
+                expandFillColor
+            } else if pageStatus.webContentOwnsReveal {
                 CrestBrandTheme.canvas
             } else if reduceTransparency {
                 Rectangle().fill(.background)
@@ -40,7 +52,24 @@ struct BrowserTransientPageCard<WebContent: View>: View {
                 CrestSurfaceLayer(shape: Rectangle())
             }
         }
-        .modifier(BrowserTransientPageCardStyle(arrangement: arrangement))
+        .modifier(
+            BrowserTransientPageCardStyle(
+                arrangement: arrangement,
+                isExpanding: isExpanding,
+                expandedCornerRadius: expandedCornerRadius
+            )
+        )
+    }
+
+    @ViewBuilder
+    private var frozenOrLivePageContent: some View {
+        if isExpanding, restingContentSize.width > 0, restingContentSize.height > 0 {
+            pageContent
+                .frame(width: restingContentSize.width, height: restingContentSize.height, alignment: .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        } else {
+            pageContent
+        }
     }
 
     private var revealsAfterCommit: some View {
@@ -148,6 +177,8 @@ private struct BrowserTransientReleasedPageView: View {
 
 private struct BrowserTransientPageCardStyle: ViewModifier {
     let arrangement: BrowserTransientCardArrangement
+    let isExpanding: Bool
+    let expandedCornerRadius: CGFloat?
 
     func body(content: Content) -> some View {
         content
@@ -155,7 +186,7 @@ private struct BrowserTransientPageCardStyle: ViewModifier {
             .overlay {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(
-                        .white.opacity(arrangement.cardBorderOpacity),
+                        .white.opacity(isExpanding ? 0 : arrangement.cardBorderOpacity),
                         lineWidth: 0.5
                     )
             }
@@ -163,6 +194,6 @@ private struct BrowserTransientPageCardStyle: ViewModifier {
     }
 
     private var cornerRadius: CGFloat {
-        arrangement.cardCornerRadius
+        isExpanding ? (expandedCornerRadius ?? arrangement.cardCornerRadius) : arrangement.cardCornerRadius
     }
 }
