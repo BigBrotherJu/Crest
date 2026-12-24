@@ -15,7 +15,7 @@ concurrency:
 jobs:
   build-and-publish:
     name: Build NeoCrest (x86_64)
-    runs-on: xcode-27
+    runs-on: avrea-macos-27-8-vcpu
     timeout-minutes: 90
     steps:
       - name: Checkout NeoCrest branch
