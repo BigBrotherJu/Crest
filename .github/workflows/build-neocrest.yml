@@ -17,6 +17,11 @@ jobs:
     name: Build NeoCrest (x86_64)
     runs-on: avrea-macos-27-8-vcpu
     timeout-minutes: 90
+    env:
+      TMPDIR: /tmp
+      DOTNET_NOLOGO: "1"
+      DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
       - name: Checkout NeoCrest branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
