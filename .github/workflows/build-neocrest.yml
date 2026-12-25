@@ -36,11 +36,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          marketing_version="$(python3 .config/mise/tasks/version/_default.py)"
+          base_version="$(python3 .config/mise/tasks/version/_default.py)"
           build_number="$((1000 + GITHUB_RUN_NUMBER))"
+          marketing_version="${base_version}.${build_number}"
           short_sha="$(git rev-parse --short=7 HEAD)"
-          release_tag="neocrest-${marketing_version}-b${build_number}"
-          archive_name="NeoCrest-${marketing_version}-b${build_number}-x86_64.zip"
+          release_tag="neocrest-${marketing_version}"
+          archive_name="NeoCrest-${marketing_version}-x86_64.zip"
           {
             echo "marketing_version=${marketing_version}"
             echo "build_number=${build_number}"
