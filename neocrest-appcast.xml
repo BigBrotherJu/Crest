@@ -6,6 +6,15 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>NeoCrest</title>
         <item>
+            <title>0.13.8.1012</title>
+            <pubDate>Fri, 25 Dec 2026 03:30:26 +0000</pubDate>
+            <link>https://github.com/BigBrotherJu/Crest/releases/tag/neocrest-0.13.8.1012</link>
+            <sparkle:version>1012</sparkle:version>
+            <sparkle:shortVersionString>0.13.8.1012</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+            <enclosure url="https://github.com/BigBrotherJu/Crest/releases/download/neocrest-0.13.8.1012/NeoCrest-0.13.8.1012-x86_64.zip" length="396956487" type="application/octet-stream" sparkle:edSignature="modreGjOQvTz9QxkfEPepf5ZeD9veUYkE5uuC9sdDzL4xovdECoC6ChyP+lIQ3/nFI2IuwaFHS7zKYg/pZm+Cg=="/>
+        </item>
+        <item>
             <title>0.13.8.1011</title>
             <pubDate>Fri, 25 Dec 2026 03:09:31 +0000</pubDate>
             <link>https://github.com/BigBrotherJu/Crest/releases/tag/neocrest-0.13.8.1011</link>
@@ -41,18 +50,9 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <enclosure url="https://github.com/BigBrotherJu/Crest/releases/download/neocrest-0.13.8-b1008/NeoCrest-0.13.8-b1008-x86_64.zip" length="396968964" type="application/octet-stream" sparkle:edSignature="iqf1BdHMQxE+HQ6gQpOKipb/rmI8cxxqExd+5z6mjXBjNIMV6hhh+JsJpAH2WYQUjFlPpd4A3pVcRndL6NZGDw=="/>
         </item>
-        <item>
-            <title>0.13.8</title>
-            <pubDate>Thu, 24 Dec 2026 19:49:13 +0000</pubDate>
-            <link>https://github.com/BigBrotherJu/Crest/releases/tag/neocrest-0.13.8-b1007</link>
-            <sparkle:version>1007</sparkle:version>
-            <sparkle:shortVersionString>0.13.8</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/BigBrotherJu/Crest/releases/download/neocrest-0.13.8-b1007/NeoCrest-0.13.8-b1007-x86_64.zip" length="396937609" type="application/octet-stream" sparkle:edSignature="jhxxb5C8T9SAeaFEXfFKEBGgxtCAt/1defXyyghNxdZqaL+eKfvnY331KcGTdtT5UkZ8Yfwq4+irtwrbwivKCg=="/>
-        </item>
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: pV3LaOOilabiAesF1PRAHpObal8l16hTsNvo4KrABkFccZ0vJskW7PBkzTcYWg012V3UEAwJQZNnRGiksMbTBw==
-length: 4133
+edSignature: Upaal0Gboc5i8GFOxbG+n9f74EVVi1v8yn9eARV7MQXttTeOemIdSMxkxsId3Ev+Cd2WXLG7wHwAWXeNEU94AA==
+length: 4140
 -->
