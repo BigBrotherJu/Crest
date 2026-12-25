@@ -218,15 +218,17 @@ struct BrowserPeekUnlockedContent: View {
 
     private func runExpandSequence(to destination: BrowserSpaceRuntimeAssignment) async {
         if expandSnapshot != nil {
-            // Wait one frame so SwiftUI swaps webContent to the static snapshot
-            // before transferring the live BrowserPage to the formal tab underneath.
-            await BrowserNextFrameCommit.wait()
+            // Promote at 100ms: BrowserWebHostView holds the previous tab for
+            // 5 frames (~83ms at 60Hz) in parallel with Chromium's full-size
+            // resize, so the new tab cannot appear before the 150ms expansion
+            // covers the edges, and is ready by 200ms when the 100ms crossfade begins.
+            try? await Task.sleep(for: .milliseconds(100))
             guard !Task.isCancelled else { return }
             _ = model.promoteKeepingOverlay(to: destination)
-            try? await Task.sleep(for: .seconds(CrestMotion.peekExpandTransition))
+            try? await Task.sleep(for: .milliseconds(100))
             guard !Task.isCancelled else { return }
             expandCardOpacity = 0
-            try? await Task.sleep(for: .milliseconds(90))
+            try? await Task.sleep(for: .milliseconds(100))
             guard !Task.isCancelled else { return }
             model.finishPromotedOverlay()
         } else {

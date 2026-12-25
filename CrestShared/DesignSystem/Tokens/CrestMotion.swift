@@ -137,7 +137,7 @@ enum CrestMotion {
     /// Dismissing a Peek card back into browser chrome.
     static let peekDismissalTransition: TimeInterval = 0.16
     /// Expanding a Peek card into a full tab before handing off the page.
-    static let peekExpandTransition: TimeInterval = 0.28
+    static let peekExpandTransition: TimeInterval = 0.15
     /// Shrinking a Peek's card into the preview above its link menu, and back.
     static let peekLinkMenuTransition: TimeInterval = 0.26
     /// Revealing one destination in the utility fan.
@@ -257,7 +257,7 @@ enum CrestMotion {
         .snappy(duration: feedbackPresentationTransition)
     }
     static var peekDismissal: Animation { .snappy(duration: peekDismissalTransition) }
-    static var peekExpand: Animation { .smooth(duration: peekExpandTransition) }
+    static var peekExpand: Animation { .snappy(duration: peekExpandTransition, extraBounce: 0) }
     static var peekLinkMenu: Animation { .smooth(duration: peekLinkMenuTransition) }
     static var utilityFanReveal: Animation {
         .smooth(duration: utilityFanRevealTransition, extraBounce: 0.05)
