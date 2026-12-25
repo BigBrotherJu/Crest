@@ -257,7 +257,7 @@ enum CrestMotion {
         .snappy(duration: feedbackPresentationTransition)
     }
     static var peekDismissal: Animation { .snappy(duration: peekDismissalTransition) }
-    static var peekExpand: Animation { .snappy(duration: peekExpandTransition, extraBounce: 0) }
+    static var peekExpand: Animation { .easeOut(duration: peekExpandTransition) }
     static var peekLinkMenu: Animation { .smooth(duration: peekLinkMenuTransition) }
     static var utilityFanReveal: Animation {
         .smooth(duration: utilityFanRevealTransition, extraBounce: 0.05)
