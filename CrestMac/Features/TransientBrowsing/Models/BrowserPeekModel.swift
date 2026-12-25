@@ -116,22 +116,34 @@ final class BrowserPeekModel {
 
     @discardableResult
     func promote(to destinationAssignment: BrowserSpaceRuntimeAssignment) -> Bool {
+        guard promoteKeepingOverlay(to: destinationAssignment) else { return false }
+        coordinator.dismissPeek(request)
+        return true
+    }
+
+    /// Promotes the live page into a formal tab while keeping the Peek overlay
+    /// mounted so a snapshot cover can finish expanding over the transition.
+    @discardableResult
+    func promoteKeepingOverlay(to destinationAssignment: BrowserSpaceRuntimeAssignment) -> Bool {
         guard let pages,
             isCurrentRequest,
             !wasPromoted,
             let pageLease,
-            let page = pageLease.page,
-            let outcome = BrowserTransientPagePromotion(
-                page: page.corePage,
-                url: page.live.documentURL ?? request.url,
-                destinationAssignment: destinationAssignment
-            ).perform(
-                in: browser,
-                isLocked: spaceAccess.isLocked,
-                adoptPage: { tabID, destination in
-                    pages.adoptTransientPage(pageLease, as: tabID, in: destination)
-                }
-            )
+            let page = pageLease.page
+        else { return false }
+
+        coordinator.beginPromotingPeek(request)
+        guard let outcome = BrowserTransientPagePromotion(
+            page: page.corePage,
+            url: page.live.documentURL ?? request.url,
+            destinationAssignment: destinationAssignment
+        ).perform(
+            in: browser,
+            isLocked: spaceAccess.isLocked,
+            adoptPage: { tabID, destination in
+                pages.adoptTransientPage(pageLease, as: tabID, in: destination)
+            }
+        )
         else { return false }
 
         wasPromoted = true
@@ -139,8 +151,11 @@ final class BrowserPeekModel {
             pageLease.release()
         }
         pages.select()
-        coordinator.dismissPeek(request)
         return true
+    }
+
+    func finishPromotedOverlay() {
+        coordinator.dismissPeek(request)
     }
 
     func dismiss() {

@@ -140,6 +140,8 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
             reduceMotion: state.reduceMotion,
             reduceTransparency: state.reduceTransparency,
             isExpanding: state.isExpanding,
+            expandContentMode: state.expandContentMode,
+            expandTargetSize: expandTargetSize,
             expandedCornerRadius: state.expandedCornerRadius,
             expandFillColor: state.expandFillColor,
             restore: actions.restore,
@@ -150,7 +152,8 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
             y: pageCardScale.height,
             anchor: sourceTransform.anchor
         )
-        .opacity(state.opacity(for: .pageCard))
+        .opacity(state.opacity(for: .pageCard) * state.expandCardOpacity)
+        .animation(.easeOut(duration: 0.08), value: state.expandCardOpacity)
         .modifier(
             BrowserPeekLinkMenuPreview(menuSize: actions.linkMenu?.size, isShowing: showsLinkMenu) { width in
                 if let menu = actions.linkMenu {
@@ -195,6 +198,14 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
             leading: max(0, insets.leading - state.scrimInsets.leading),
             bottom: max(0, insets.bottom - state.scrimInsets.bottom),
             trailing: max(0, insets.trailing - state.scrimInsets.trailing)
+        )
+    }
+
+    private var expandTargetSize: CGSize {
+        let regionSize = contentRegion?.size ?? availableSize
+        return CGSize(
+            width: max(0, regionSize.width - state.scrimInsets.leading - state.scrimInsets.trailing),
+            height: max(0, regionSize.height - state.scrimInsets.top - state.scrimInsets.bottom)
         )
     }
 

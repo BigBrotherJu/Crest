@@ -8,6 +8,7 @@ final class BrowserTransientBrowsingCoordinator {
         let request: BrowserPeekRequest
         var phase: BrowserPeekPresentationPhase
         var motion: BrowserPeekMotionState?
+        var isPromoting = false
     }
 
     private var peeks: [PeekPresentation] {
@@ -85,6 +86,15 @@ final class BrowserTransientBrowsingCoordinator {
 
     func isPresentingPeek(_ request: BrowserPeekRequest) -> Bool {
         peeks.contains { $0.request == request }
+    }
+
+    func isPromotingPeek(_ request: BrowserPeekRequest) -> Bool {
+        peeks.first { $0.request == request }?.isPromoting == true
+    }
+
+    func beginPromotingPeek(_ request: BrowserPeekRequest) {
+        guard let index = peeks.firstIndex(where: { $0.request == request }) else { return }
+        peeks[index].isPromoting = true
     }
 
     @discardableResult
