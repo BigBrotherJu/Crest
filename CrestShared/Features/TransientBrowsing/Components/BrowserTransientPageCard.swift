@@ -20,8 +20,7 @@ struct BrowserTransientPageCard<WebContent: View>: View {
     let reduceMotion: Bool
     let reduceTransparency: Bool
     var isExpanding: Bool = false
-    var expandContentMode: BrowserTransientExpandContentMode = .none
-    var expandTargetSize: CGSize? = nil
+    var expandContentAlignment: Alignment = .top
     var expandedCornerRadius: CGFloat? = nil
     var expandFillColor: Color? = nil
     let restore: () -> Void
@@ -65,20 +64,15 @@ struct BrowserTransientPageCard<WebContent: View>: View {
 
     @ViewBuilder
     private var frozenOrLivePageContent: some View {
-        switch expandContentMode {
-        case .frozenAtRestingSize where restingContentSize.width > 0 && restingContentSize.height > 0:
+        if isExpanding, restingContentSize.width > 0, restingContentSize.height > 0 {
             pageContent
-                .frame(width: restingContentSize.width, height: restingContentSize.height, alignment: .topLeading)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        case .preResizedToTarget where (expandTargetSize?.width ?? 0) > 0 && (expandTargetSize?.height ?? 0) > 0:
-            if let targetSize = expandTargetSize {
-                pageContent
-                    .frame(width: targetSize.width, height: targetSize.height, alignment: .topLeading)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            } else {
-                pageContent
-            }
-        case .none, .liveResize, .frozenAtRestingSize, .preResizedToTarget:
+                .frame(
+                    width: restingContentSize.width,
+                    height: restingContentSize.height,
+                    alignment: expandContentAlignment
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: expandContentAlignment)
+        } else {
             pageContent
         }
     }

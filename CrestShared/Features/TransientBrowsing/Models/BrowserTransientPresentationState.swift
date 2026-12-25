@@ -1,18 +1,5 @@
 import SwiftUI
 
-/// How a transient card sizes its content while expanding into a full tab.
-enum BrowserTransientExpandContentMode: Equatable, Sendable {
-    /// Normal resting state (not expanding).
-    case none
-    /// Freeze content at its resting Peek size anchored top-left; fill extra space.
-    case frozenAtRestingSize
-    /// Pre-resize live content to the final full tab size anchored top-left,
-    /// revealed as the card expands like opening a curtain.
-    case preResizedToTarget
-    /// Resize live content on every animation frame as the card expands.
-    case liveResize
-}
-
 /// Everything a transient overlay's surface needs to draw one frame of itself.
 ///
 /// The shell owns the state that changes — whether the card has appeared, how
@@ -46,9 +33,10 @@ struct BrowserTransientPresentationState {
     /// Whether the card is expanding to fill the tab content area before
     /// promoting its page into a full tab.
     var isExpanding: Bool = false
-    /// How the card sizes its content while `isExpanding` is true.
-    var expandContentMode: BrowserTransientExpandContentMode = .none
-    /// Opacity of the expanding card itself (used to crossfade out a snapshot
+    /// Where the frozen snapshot sits inside the expanding card (`.top` pins
+    /// it centered along the top edge; `.topLeading` pins it to the top-left).
+    var expandContentAlignment: Alignment = .top
+    /// Opacity of the expanding card itself (used to crossfade out the snapshot
     /// cover once the promoted tab underneath is ready).
     var expandCardOpacity: Double = 1
     /// The corner radius of the tab content area the card expands into.

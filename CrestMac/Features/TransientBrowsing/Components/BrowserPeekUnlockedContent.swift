@@ -1,17 +1,22 @@
 import AppKit
 import SwiftUI
 
-private enum BrowserPeekExpandExperimentMode: String {
-    case curtain
-    case threePhase
-    case snapshot
-    case liveResize
+private enum BrowserPeekExpandAlignmentOption: String {
+    case top
+    case topLeading
 
-    static let defaultsKey = "neocrest.peekExpandMode"
+    static let defaultsKey = "neocrest.peekExpandAlignment"
 
     static var current: Self {
-        let raw = UserDefaults.standard.string(forKey: defaultsKey) ?? Self.snapshot.rawValue
-        return Self(rawValue: raw) ?? .snapshot
+        let raw = UserDefaults.standard.string(forKey: defaultsKey) ?? Self.top.rawValue
+        return Self(rawValue: raw) ?? .top
+    }
+
+    var alignment: Alignment {
+        switch self {
+        case .top: .top
+        case .topLeading: .topLeading
+        }
     }
 }
 
@@ -44,8 +49,7 @@ struct BrowserPeekUnlockedContent: View {
     @State private var retainedMotionState: BrowserPeekMotionState?
     @State private var expandingDestination: BrowserSpaceRuntimeAssignment?
     @State private var isPreparingExpand = false
-    @State private var expandMode: BrowserPeekExpandExperimentMode = .snapshot
-    @State private var expandContentMode: BrowserTransientExpandContentMode = .none
+    @State private var expandContentAlignment: Alignment = .top
     @State private var expandSnapshot: NSImage?
     @State private var expandCardOpacity: Double = 1
     /// The stage the card moves on and the scrim fades on.
@@ -133,7 +137,7 @@ struct BrowserPeekUnlockedContent: View {
             scrimInsets: frameInsets,
             cardShare: CGFloat(BrowserDeviceAppearanceStore.shared.peekSize),
             isExpanding: expandingDestination != nil,
-            expandContentMode: expandContentMode,
+            expandContentAlignment: expandContentAlignment,
             expandCardOpacity: expandCardOpacity,
             expandedCornerRadius: BrowserChromeAppearance.device(windowCornerRadius: nil).pageCornerRadius,
             expandFillColor: expandFillColor
@@ -198,41 +202,22 @@ struct BrowserPeekUnlockedContent: View {
             _ = model.promote(to: assignment)
             return
         }
-        let chosen = BrowserPeekExpandExperimentMode.current
-        if chosen == .snapshot, assignment == model.request.assignment {
-            isPreparingExpand = true
-            page.captureViewport(width: nil) { image in
-                guard expandingDestination == nil else { return }
-                isPreparingExpand = false
-                if let image {
-                    expandSnapshot = image
-                    expandMode = .snapshot
-                    expandContentMode = .frozenAtRestingSize
-                    expandingDestination = assignment
-                } else {
-                    // Fallback cleanly if snapshot capture returns nil.
-                    expandMode = .threePhase
-                    expandContentMode = .frozenAtRestingSize
-                    expandingDestination = assignment
-                }
-            }
+        expandContentAlignment = BrowserPeekExpandAlignmentOption.current.alignment
+        guard assignment == model.request.assignment else {
+            expandingDestination = assignment
             return
         }
-        expandMode = chosen == .snapshot ? .threePhase : chosen
-        switch expandMode {
-        case .curtain:
-            expandContentMode = .preResizedToTarget
-        case .threePhase, .snapshot:
-            expandContentMode = .frozenAtRestingSize
-        case .liveResize:
-            expandContentMode = .liveResize
+        isPreparingExpand = true
+        page.captureViewport(width: nil) { image in
+            guard expandingDestination == nil else { return }
+            isPreparingExpand = false
+            expandSnapshot = image
+            expandingDestination = assignment
         }
-        expandingDestination = assignment
     }
 
     private func runExpandSequence(to destination: BrowserSpaceRuntimeAssignment) async {
-        switch expandMode {
-        case .snapshot:
+        if expandSnapshot != nil {
             // Wait one frame so SwiftUI swaps webContent to the static snapshot
             // before transferring the live BrowserPage to the formal tab underneath.
             await BrowserNextFrameCommit.wait()
@@ -244,15 +229,8 @@ struct BrowserPeekUnlockedContent: View {
             try? await Task.sleep(for: .milliseconds(90))
             guard !Task.isCancelled else { return }
             model.finishPromotedOverlay()
-        case .curtain, .liveResize:
+        } else {
             try? await Task.sleep(for: .seconds(CrestMotion.peekExpandTransition))
-            guard !Task.isCancelled else { return }
-            _ = model.promote(to: destination)
-        case .threePhase:
-            try? await Task.sleep(for: .seconds(CrestMotion.peekExpandTransition))
-            guard !Task.isCancelled else { return }
-            expandContentMode = .liveResize
-            try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
             _ = model.promote(to: destination)
         }
