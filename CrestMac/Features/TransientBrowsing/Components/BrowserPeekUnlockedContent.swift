@@ -218,17 +218,17 @@ struct BrowserPeekUnlockedContent: View {
 
     private func runExpandSequence(to destination: BrowserSpaceRuntimeAssignment) async {
         if expandSnapshot != nil {
-            // Promote at 100ms: BrowserWebHostView holds the previous tab for
-            // 5 frames (~83ms at 60Hz) in parallel with Chromium's full-size
-            // resize, so the new tab cannot appear before the 150ms easeOut
-            // expansion covers the edges, and is ready by 200ms for the 150ms crossfade.
+            // Motion masking: expand over 260ms with easeOutCubic; promote at
+            // 100ms so the 5-frame replacement hold (~83ms at 60Hz) and
+            // Chromium reflow finish by ~185ms, then crossfade out over 95ms
+            // while the card is still gently gliding into place.
             try? await Task.sleep(for: .milliseconds(100))
             guard !Task.isCancelled else { return }
             _ = model.promoteKeepingOverlay(to: destination)
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(for: .milliseconds(85))
             guard !Task.isCancelled else { return }
             expandCardOpacity = 0
-            try? await Task.sleep(for: .milliseconds(150))
+            try? await Task.sleep(for: .milliseconds(95))
             guard !Task.isCancelled else { return }
             model.finishPromotedOverlay()
         } else {

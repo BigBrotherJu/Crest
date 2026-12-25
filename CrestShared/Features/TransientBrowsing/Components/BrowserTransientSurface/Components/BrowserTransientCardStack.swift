@@ -151,8 +151,9 @@ struct BrowserTransientCardStack<WebContent: View, LinkMenuAnchor: View, Stage: 
             y: pageCardScale.height,
             anchor: sourceTransform.anchor
         )
+        .blur(radius: state.expandCardOpacity < 1 ? 1.5 : 0)
         .opacity(state.opacity(for: .pageCard) * state.expandCardOpacity)
-        .animation(.easeInOut(duration: 0.15), value: state.expandCardOpacity)
+        .animation(.easeInOut(duration: 0.095), value: state.expandCardOpacity)
         .modifier(
             BrowserPeekLinkMenuPreview(menuSize: actions.linkMenu?.size, isShowing: showsLinkMenu) { width in
                 if let menu = actions.linkMenu {
