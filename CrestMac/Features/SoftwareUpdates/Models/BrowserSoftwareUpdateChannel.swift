@@ -75,13 +75,9 @@ struct BrowserSoftwareUpdateChannel: Hashable, Identifiable, Sendable {
         all.first { $0.name == name }
     }
 
-    /// Feeds follow the installed product composition. A WebKit preference
-    /// inside the Chromium product keeps updating that same dual-engine app.
+    /// Feeds follow NeoCrest's own Sparkle appcast on the fork's updates branch.
     func feedURL(for engine: BrowserEngineImplementation.Family) -> URL? {
-        guard let filename = appcastName.map({ $0 + engine.appcastSuffix }) ?? engine.mainAppcastName else {
-            return nil
-        }
-        return URL(string: "https://updates.crestbrowser.com/\(filename).xml")
+        URL(string: "https://raw.githubusercontent.com/BigBrotherJu/Crest/updates/neocrest-appcast.xml")
     }
 
     // MARK: - Actions - Identity
