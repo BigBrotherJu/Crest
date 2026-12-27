@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct BrowserPeekUnlockedContent: View {
@@ -24,8 +25,13 @@ struct BrowserPeekUnlockedContent: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     @State private var retainedMotionState: BrowserPeekMotionState?
+    @State private var expandingDestination: BrowserSpaceRuntimeAssignment?
+    @State private var isPreparingExpand = false
+    @State private var expandSnapshot: NSImage?
+    @State private var expandCardOpacity: Double = 1
     /// The stage the card moves on and the scrim fades on.
     @State private var stage = BrowserPeekStage()
 
@@ -42,8 +48,11 @@ struct BrowserPeekUnlockedContent: View {
             webContent
         }
         .modifier(taskLifecycle)
-        // A card on its way back into its link takes no more clicks.
-        .allowsHitTesting(!model.isPullStaged && model.motionState?.returnsToSource != true)
+        // A card on its way back into its link or expanding into a tab takes no more clicks.
+        .allowsHitTesting(
+            !model.isPullStaged && model.motionState?.returnsToSource != true
+                && expandingDestination == nil && !isPreparingExpand
+        )
         .onChange(of: model.motionState) { _, state in
             if let state { retainedMotionState = state }
         }
@@ -52,6 +61,10 @@ struct BrowserPeekUnlockedContent: View {
             try? await Task.sleep(for: .seconds(reduceMotion ? 0 : BrowserPeekPace.chosen.settlingDuration))
             guard !Task.isCancelled else { return }
             model.finishReturningPull()
+        }
+        .task(id: expandingDestination) {
+            guard let destination = expandingDestination else { return }
+            await runExpandSequence(to: destination)
         }
         .modifier(
             BrowserPeekInputLifecycleModifier(
@@ -66,10 +79,16 @@ struct BrowserPeekUnlockedContent: View {
 
     /// The window's own web content, handed to the shared card. The page and
     /// the pool that owns it are macOS types, so they never cross into the
-    /// shared surface.
+    /// shared surface. When snapshot-mode expansion is active, a captured image
+    /// stands in so the live page can move to the formal tab underneath.
     @ViewBuilder
     private var webContent: some View {
-        if let page = model.page, let pages = model.pages {
+        if let snapshot = expandSnapshot {
+            Image(nsImage: snapshot)
+                .resizable()
+                .interpolation(.high)
+                .aspectRatio(contentMode: .fill)
+        } else if let page = model.page, let pages = model.pages {
             BrowserWebContentView(
                 page: page,
                 browser: model.browser,
@@ -96,13 +115,24 @@ struct BrowserPeekUnlockedContent: View {
             motionState: model.motionState ?? retainedMotionState,
             dimsBackground: model.browser.linkPreferences.preferences.dimsPageBehindPeek,
             scrimInsets: frameInsets,
-            cardShare: CGFloat(BrowserDeviceAppearanceStore.shared.peekSize)
+            cardShare: CGFloat(BrowserDeviceAppearanceStore.shared.peekSize),
+            isExpanding: expandingDestination != nil,
+            expandCardOpacity: expandCardOpacity,
+            expandedCornerRadius: BrowserChromeAppearance.device(windowCornerRadius: nil).pageCornerRadius,
+            expandFillColor: expandFillColor
         )
+    }
+
+    private var expandFillColor: Color {
+        if let themeColor = model.page?.themeColor?.usingColorSpace(.sRGB), themeColor.alphaComponent > 0.9 {
+            return Color(nsColor: themeColor)
+        }
+        return colorScheme == .dark ? CrestBrandTheme.canvas : .white
     }
 
     private var pageStatus: BrowserTransientPageStatus {
         BrowserTransientPageStatus(
-            hasPage: model.page != nil && model.pages != nil,
+            hasPage: expandSnapshot != nil || (model.page != nil && model.pages != nil),
             wasReleasedForMemoryPressure:
                 model.pageLease?.wasReleasedForMemoryPressure == true,
             webContentOwnsReveal: true
@@ -134,6 +164,7 @@ struct BrowserPeekUnlockedContent: View {
     /// in reverse, while the scrim fades. With Reduce Motion, or where it
     /// cannot, it fades out.
     private func dismiss() {
+        guard expandingDestination == nil, !isPreparingExpand else { return }
         var closesIntoSource = false
         withAnimation(dismissAnimation) {
             closesIntoSource = !reduceMotion && model.closeIntoSource()
@@ -145,7 +176,44 @@ struct BrowserPeekUnlockedContent: View {
     }
 
     private func promote(_ assignment: BrowserSpaceRuntimeAssignment) {
-        _ = model.promote(to: assignment)
+        guard expandingDestination == nil, !isPreparingExpand else { return }
+        guard !reduceMotion, let page = model.page else {
+            _ = model.promote(to: assignment)
+            return
+        }
+        guard assignment == model.request.assignment else {
+            expandingDestination = assignment
+            return
+        }
+        isPreparingExpand = true
+        page.captureViewport(width: nil) { image in
+            guard expandingDestination == nil else { return }
+            isPreparingExpand = false
+            expandSnapshot = image
+            expandingDestination = assignment
+        }
+    }
+
+    private func runExpandSequence(to destination: BrowserSpaceRuntimeAssignment) async {
+        if expandSnapshot != nil {
+            // Motion masking: expand over 260ms with easeOutCubic; promote at
+            // 100ms so the 5-frame replacement hold (~83ms at 60Hz) and
+            // Chromium reflow finish by ~185ms, then crossfade out over 95ms
+            // while the card is still gently gliding into place.
+            try? await Task.sleep(for: .milliseconds(100))
+            guard !Task.isCancelled else { return }
+            _ = model.promoteKeepingOverlay(to: destination)
+            try? await Task.sleep(for: .milliseconds(85))
+            guard !Task.isCancelled else { return }
+            expandCardOpacity = 0
+            try? await Task.sleep(for: .milliseconds(95))
+            guard !Task.isCancelled else { return }
+            model.finishPromotedOverlay()
+        } else {
+            try? await Task.sleep(for: .seconds(CrestMotion.peekExpandTransition))
+            guard !Task.isCancelled else { return }
+            _ = model.promote(to: destination)
+        }
     }
 
     private var dismissAnimation: Animation? {
