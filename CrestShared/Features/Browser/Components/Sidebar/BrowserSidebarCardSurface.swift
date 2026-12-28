@@ -92,7 +92,13 @@ struct BrowserSidebarCardSurface<Backdrop: View>: ViewModifier {
                     shape
                         .inset(by: Self.shadowBackingInset)
                         .fill(Self.shadowBackingColor)
-                        .crestElevation(.floatingSidebar, scale: lift)
+                        .crestElevation(.floatingSidebar, scale: 1)
+                        .opacity(lift)
+                        .transaction(value: lift) { transaction in
+                            if lift == 0, transaction.animation != nil {
+                                transaction.animation = .easeOut(duration: 0.08)
+                            }
+                        }
                         .allowsHitTesting(false)
                 }
             }
