@@ -28,10 +28,24 @@ struct BrowserShellStagePlacement: Equatable {
         drawn == .docked ? width : BrowserSidebarPresentation.floatingHoverRegionWidth(sidebarWidth: width)
     }
 
+    /// How far a floating sidebar's shadow reaches past its card edge, so
+    /// sliding the sidebar away clears the shadow from the page before the
+    /// carrier hides.
+    private static var floatingShadowClearance: CGFloat {
+        CrestElevation.floatingSidebar.radius * 2 + abs(CrestElevation.floatingSidebar.x)
+    }
+
+    /// How far a sidebar drawn as `drawn` moves past its edge when put away:
+    /// its whole region, plus the shadow reach when drawn as a floating card.
+    func awayDistance(drawnAs drawn: BrowserSidebarPresentation) -> CGFloat {
+        let base = region(drawnAs: drawn)
+        return drawn == .floating ? base + Self.floatingShadowClearance : base
+    }
+
     /// How far a sidebar drawn as `drawn` stands out past its edge: nothing
-    /// while it shows, its whole region while it is put away.
+    /// while it shows, its whole away distance while it is put away.
     func retreat(drawnAs drawn: BrowserSidebarPresentation) -> CGFloat {
-        presentation.showsSidebar ? 0 : region(drawnAs: drawn)
+        presentation.showsSidebar ? 0 : awayDistance(drawnAs: drawn)
     }
 
     /// Whether the sidebar lies along the window's left in `direction`.
