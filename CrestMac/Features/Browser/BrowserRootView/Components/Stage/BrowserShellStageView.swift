@@ -308,7 +308,7 @@ final class BrowserShellStageView<Page: View, Sidebar: View, PageBar: View, Seco
             // A sidebar away past its edge stays all the way out in its new
             // place, so none of it shows before it moves.
             if retreat.target > 0, !retreat.isMoving {
-                retreat = BrowserShellStageSpring(placement.region(drawnAs: drawn))
+                retreat = BrowserShellStageSpring(placement.awayDistance(drawnAs: drawn))
             }
             // A sidebar in view takes its new look along the move, as it
             // docks or lifts; one out of view takes it at once.
