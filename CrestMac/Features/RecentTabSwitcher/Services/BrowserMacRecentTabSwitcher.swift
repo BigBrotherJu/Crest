@@ -11,7 +11,7 @@ final class BrowserMacRecentTabSwitcher {
     // MARK: - Static Variables
 
     /// How long the modifier is held before the panel shows.
-    private static let showDelay: Duration = .milliseconds(100)
+    private static let showDelay: Duration = .milliseconds(250)
     /// How often the open panel reads the window's list again.
     private static let refreshInterval: Duration = .milliseconds(250)
 
