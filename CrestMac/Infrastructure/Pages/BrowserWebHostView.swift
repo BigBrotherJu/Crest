@@ -136,7 +136,7 @@ final class BrowserWebHostView: NSView {
         let detachInterval = Self.lifecycleSignposter.beginInterval(
             "Detach Previous Page View"
         )
-        let replaced = replaceableWebView()
+        let replaced = replaceableWebView(for: webView)
         if let replaced {
             letGo(keepingOnScreen: replaced)
         } else {
@@ -264,17 +264,33 @@ final class BrowserWebHostView: NSView {
 
     // MARK: - Actions - Replacement
 
-    /// The view this host shows now, when the view replacing it should wait
-    /// beneath it until it draws: it is on screen here, asks for that, and
-    /// no other host claims it, which would take it once this host lets go.
-    /// A replacement still in progress ends first.
-    private func replaceableWebView() -> NSView? {
+    /// The view this host shows now, when `incoming` should wait beneath it
+    /// until it draws: this view is on screen here, asks for that, no other
+    /// host claims it, and `incoming` is not already live on screen in this
+    /// window (for example, a Peek being promoted into a tab). A replacement
+    /// still in progress ends first.
+    private func replaceableWebView(for incoming: NSView) -> NSView? {
         releaseReplacedWebView()
-        guard let hostedWebView, hostedWebView.superview === self, window != nil,
+        guard let hostedWebView, hostedWebView.superview === self, let window,
             (hostedWebView as? any BrowserNativePageSurfaceLifecycle)?.holdsReplacedPageUntilDrawn == true,
+            !Self.isLiveInWindow(incoming, window: window),
             !Self.claimants.allObjects.contains(where: { $0 !== self && $0.hostedWebView === hostedWebView })
         else { return nil }
         return hostedWebView
+    }
+
+    /// Whether `webView` is already on screen in `window` — either drawn in
+    /// another host there or kept in `window` right after its previous drawn
+    /// host was dismantled — so its engine already has a live surface and does
+    /// not need the previous page held above it.
+    private static func isLiveInWindow(_ webView: NSView, window: NSWindow) -> Bool {
+        if let currentHost = webView.superview as? BrowserWebHostView,
+            currentHost.window === window,
+            currentHost.isDrawn
+        {
+            return true
+        }
+        return keptWebViews.object(forKey: webView) != nil && webView.window === window
     }
 
     /// Lets go of `webView` as `detach` does, but leaves it on screen.
